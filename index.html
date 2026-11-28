@@ -10,19 +10,13 @@
 <link rel="apple-touch-icon" href="https://files.catbox.moe/4u5ypw.png">
 <link rel="manifest" href='data:application/manifest+json,{"name":"KCNXFLIX","short_name":"KCNXFLIX","start_url":"/","display":"standalone","background_color":"%230d0618","theme_color":"%23e2262c","icons":[{"src":"https://files.catbox.moe/4u5ypw.png","sizes":"512x512","type":"image/png","purpose":"any"}]}'>
 
-<!-- Firebase SDK v10.12.0 -->
+<!-- Firebase SDK v10.12.0 (Google Sign-In Only) -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
   import {
     getAuth,
     GoogleAuthProvider,
     signInWithPopup,
-    signInWithEmailAndPassword,
-    createUserWithEmailAndPassword,
-    sendEmailVerification,
-    sendSignInLinkToEmail,
-    isSignInWithEmailLink,
-    signInWithEmailLink,
     onAuthStateChanged,
     signOut
   } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -45,34 +39,9 @@
     auth,
     googleProvider,
     signInWithPopup,
-    signInWithEmailAndPassword,
-    createUserWithEmailAndPassword,
-    sendEmailVerification,
-    sendSignInLinkToEmail,
-    isSignInWithEmailLink,
-    signInWithEmailLink,
     onAuthStateChanged,
     signOut
   };
-
-  if (isSignInWithEmailLink(auth, window.location.href)) {
-    let email = window.localStorage.getItem("kcnx_email_for_signin");
-    if (!email) {
-      email = window.prompt("Confirm your email address to complete sign-in:");
-    }
-    if (email) {
-      signInWithEmailLink(auth, email, window.location.href)
-        .then((cred) => {
-          window.localStorage.removeItem("kcnx_email_for_signin");
-          window.history.replaceState({}, document.title, window.location.pathname);
-          if (window.__onKcnxAuthSuccess) window.__onKcnxAuthSuccess(cred.user);
-        })
-        .catch((err) => {
-          const statusEl = document.getElementById("authStatus");
-          if (statusEl) statusEl.textContent = err.message || "Email verification link failed.";
-        });
-    }
-  }
 
   onAuthStateChanged(auth, (user) => {
     if (window.__onKcnxAuthChanged) {
@@ -233,7 +202,7 @@
   .btn-primary:active{transform:scale(.975)}
   .btn-primary svg{width:20px;height:20px}
 
-  /* ============ FIREBASE FULL SIGN-IN MODAL ============ */
+  /* ============ GOOGLE-ONLY SIGN-IN MODAL ============ */
   .auth-modal{
     position:fixed;inset:0;z-index:800;
     background:rgba(7,4,16,.86);
@@ -242,10 +211,10 @@
   }
   .auth-modal.show{display:flex}
   .auth-box{
-    position:relative;width:100%;max-width:440px;
+    position:relative;width:100%;max-width:420px;
     background:linear-gradient(165deg,rgba(28,16,56,.97),rgba(14,9,28,.99));
     border:1px solid rgba(196,181,253,.28);
-    border-radius:16px;padding:2rem 1.75rem;
+    border-radius:16px;padding:2rem 1.75rem;text-align:center;
     box-shadow:0 24px 60px rgba(0,0,0,.85),0 0 40px rgba(124,58,237,.25);
     animation:fadeUp .35s var(--ease) both;
   }
@@ -255,52 +224,19 @@
     display:flex;align-items:center;justify-content:center;color:#ddd;
   }
   .auth-close:hover{background:rgba(255,255,255,.18);color:#fff}
-  .auth-box h2{font-size:1.5rem;font-weight:800;margin-bottom:.3rem}
-  .auth-box p.sub{font-size:.86rem;color:rgba(255,255,255,.72);margin-bottom:1.25rem}
-
-  .auth-tabs{
-    display:grid;grid-template-columns:1fr 1fr;gap:.45rem;
-    background:rgba(255,255,255,.06);padding:.28rem;border-radius:10px;margin-bottom:1.1rem;
-  }
-  .auth-tab{
-    padding:.5rem .75rem;border-radius:7px;font-size:.82rem;font-weight:700;
-    color:rgba(255,255,255,.72);transition:all .2s;
-  }
-  .auth-tab.active{background:rgba(124,58,237,.45);color:#fff}
+  .auth-box h2{font-size:1.5rem;font-weight:800;margin-bottom:.35rem}
+  .auth-box p.sub{font-size:.88rem;color:rgba(255,255,255,.72);margin-bottom:1.45rem;line-height:1.45}
 
   .btn-google{
     width:100%;display:flex;align-items:center;justify-content:center;gap:.65rem;
-    background:#fff;color:#111;font-weight:700;font-size:.95rem;
-    padding:.8rem 1rem;border-radius:8px;
+    background:#fff;color:#111;font-weight:700;font-size:.96rem;
+    padding:.88rem 1rem;border-radius:8px;
     transition:background .2s,transform .12s;
   }
   .btn-google:hover{background:#f3f4f6;transform:translateY(-1px)}
 
-  .auth-divider{
-    display:flex;align-items:center;gap:.75rem;
-    margin:1.15rem 0;color:rgba(255,255,255,.45);font-size:.75rem;text-transform:uppercase;letter-spacing:.1em;
-  }
-  .auth-divider::before,.auth-divider::after{
-    content:"";flex:1;height:1px;background:rgba(255,255,255,.15);
-  }
-
-  .auth-input{
-    width:100%;background:rgba(255,255,255,.07);
-    border:1px solid rgba(255,255,255,.22);border-radius:8px;
-    padding:.78rem .95rem;color:#fff;font-size:.92rem;
-    margin-bottom:.7rem;outline:none;transition:border-color .2s;
-  }
-  .auth-input:focus{border-color:#fb923c}
-
-  .btn-submit{
-    width:100%;background:linear-gradient(135deg,#7c3aed,#ea580c);
-    color:#fff;font-weight:700;font-size:.93rem;
-    padding:.8rem 1rem;border-radius:8px;
-    transition:filter .2s;
-  }
-  .btn-submit:hover{filter:brightness(1.1)}
   .auth-status{
-    margin-top:.75rem;font-size:.82rem;color:#fdba74;min-height:1.2rem;text-align:center;line-height:1.4;
+    margin-top:.85rem;font-size:.82rem;color:#fdba74;min-height:1.2rem;line-height:1.4;
   }
 
   /* ============ INTRO ============ */
@@ -355,12 +291,12 @@
 
   /* Billboard */
   .billboard{
-    position:relative;min-height:84vh;display:flex;align-items:flex-end;
+    position:relative;min-height:82vh;display:flex;align-items:flex-end;
     overflow:hidden;isolation:isolate;background:#0b0812;
   }
   .billboard-backdrop{
     position:absolute;inset:0;z-index:0;
-    background-size:cover;background-position:center 25%;
+    background-size:cover;background-position:center 20%;
     transform:scale(1.06);
     animation:slowZoom 22s ease-in-out infinite alternate;
     background-color:#0b0812;
@@ -406,25 +342,26 @@
     background:rgba(226,38,44,.28);border-color:#fb923c;color:#fed7aa;
   }
 
-  /* ============ 5-MOVIE GRID & WATCHLIST SECTION ============ */
+  /* ============ PROPERLY ALIGNED 5-MOVIE GRID & WATCHLIST SECTION ============ */
   .catalog-section{
     position:relative;z-index:3;
-    margin-top:-2.5rem;
+    margin-top:-2rem;
     padding:0 clamp(1rem,4vw,3.5rem) 4rem;
-    max-width:1440px;margin-left:auto;margin-right:auto;
+    max-width:1400px;margin-left:auto;margin-right:auto;
   }
   .section-head{
     display:flex;align-items:center;justify-content:space-between;gap:1rem;
-    margin-bottom:1.25rem;flex-wrap:wrap;
+    margin-bottom:1.35rem;flex-wrap:wrap;
   }
   .section-title{font-size:clamp(1.25rem,2.4vw,1.65rem);font-weight:800;letter-spacing:.01em}
   .section-sub{font-size:.82rem;color:var(--muted)}
 
-  /* Strictly 5 movie cards */
+  /* Uniformly aligned 5 movie cards */
   .movies-grid{
     display:grid;
-    grid-template-columns:repeat(auto-fill,minmax(250px,1fr));
-    gap:1.2rem;
+    grid-template-columns:repeat(5, minmax(0, 1fr));
+    gap:1.15rem;
+    align-items:stretch;
   }
 
   .movie-card{
@@ -433,6 +370,7 @@
     border-radius:12px;
     overflow:hidden;
     display:flex;flex-direction:column;
+    height:100%;
     box-shadow:0 10px 28px rgba(0,0,0,.55);
     transition:transform .3s var(--ease),box-shadow .3s var(--ease),border-color .3s;
   }
@@ -443,15 +381,26 @@
   }
 
   .card-poster-wrap{
-    position:relative;aspect-ratio:16/9;overflow:hidden;background:#0e0919;cursor:pointer;
+    position:relative;
+    width:100%;
+    aspect-ratio:2/3;
+    overflow:hidden;
+    background:#0e0919;
+    cursor:pointer;
+    flex-shrink:0;
   }
   .card-poster-wrap img{
-    width:100%;height:100%;object-fit:cover;transition:transform .45s var(--ease);
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    object-position:center top;
+    transition:transform .45s var(--ease);
   }
-  .movie-card:hover .card-poster-wrap img{transform:scale(1.05)}
+  .movie-card:hover .card-poster-wrap img{transform:scale(1.04)}
   .card-poster-wrap::after{
     content:"";position:absolute;inset:0;
-    background:linear-gradient(0deg,rgba(20,15,34,.92) 0%,transparent 55%);
+    background:linear-gradient(0deg,rgba(20,15,34,.85) 0%,transparent 45%);
+    pointer-events:none;
   }
   .card-badge{
     position:absolute;top:.6rem;left:.6rem;z-index:2;
@@ -460,20 +409,36 @@
     padding:.24rem .55rem;border-radius:4px;
   }
 
-  .card-body{padding:.9rem 1rem 1rem;display:flex;flex-direction:column;gap:.45rem;flex:1}
-  .card-title{font-size:1.05rem;font-weight:800;cursor:pointer}
+  .card-body{
+    padding:.9rem .95rem 1rem;
+    display:flex;flex-direction:column;gap:.4rem;
+    flex:1;
+  }
+  .card-title{
+    font-size:1.02rem;font-weight:800;line-height:1.25;
+    cursor:pointer;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  }
   .card-title:hover{color:#fdba74}
-  .card-meta{font-size:.76rem;color:var(--muted)}
+  .card-meta{
+    font-size:.74rem;color:var(--muted);line-height:1.35;
+    margin-bottom:.35rem;
+  }
 
   .card-controls{
-    margin-top:auto;padding-top:.65rem;
-    display:flex;align-items:center;justify-content:space-between;gap:.45rem;
+    margin-top:auto;
+    padding-top:.65rem;
+    display:grid;
+    grid-template-columns:1.35fr auto auto auto;
+    align-items:center;
+    gap:.38rem;
     border-top:1px solid rgba(255,255,255,.07);
   }
   .card-btn{
-    display:inline-flex;align-items:center;gap:.32rem;
-    padding:.42rem .68rem;border-radius:6px;font-size:.76rem;font-weight:700;
+    display:inline-flex;align-items:center;justify-content:center;gap:.28rem;
+    padding:.44rem .55rem;border-radius:6px;font-size:.74rem;font-weight:700;
     background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);
+    white-space:nowrap;
     transition:all .18s;
   }
   .card-btn:hover{background:rgba(255,255,255,.16)}
@@ -497,7 +462,7 @@
   .watchlist-chip button{font-size:.78rem;opacity:.75}
   .watchlist-chip button:hover{opacity:1;color:#fca5a5}
 
-  /* ============ DRAWERS & MODALS (PROFILE, SETTINGS, DETAIL, PLAYER) ============ */
+  /* ============ DRAWERS & MODALS ============ */
   .drawer-backdrop{
     position:fixed;inset:0;z-index:700;
     background:rgba(5,3,12,.78);backdrop-filter:blur(8px);
@@ -549,6 +514,21 @@
   .setting-label{font-size:.9rem;font-weight:700}
   .setting-desc{font-size:.76rem;color:var(--muted);margin-top:.15rem}
 
+  .auth-input{
+    width:100%;background:rgba(255,255,255,.07);
+    border:1px solid rgba(255,255,255,.22);border-radius:8px;
+    padding:.72rem .9rem;color:#fff;font-size:.9rem;
+    outline:none;transition:border-color .2s;
+  }
+  .auth-input:focus{border-color:#fb923c}
+  .btn-submit{
+    background:linear-gradient(135deg,#7c3aed,#ea580c);
+    color:#fff;font-weight:700;font-size:.88rem;
+    padding:.72rem 1rem;border-radius:8px;
+    transition:filter .2s;
+  }
+  .btn-submit:hover{filter:brightness(1.1)}
+
   /* Detail Page */
   .detail-page{
     position:fixed;inset:0;z-index:600;overflow-y:auto;
@@ -559,7 +539,7 @@
   .detail-hero{
     position:relative;min-height:66vh;display:flex;align-items:flex-end;overflow:hidden;
   }
-  .detail-hero .db{position:absolute;inset:0;background-size:cover;background-position:center 25%}
+  .detail-hero .db{position:absolute;inset:0;background-size:cover;background-position:center 20%}
   .detail-hero::before{
     content:"";position:absolute;inset:0;
     background:
@@ -614,16 +594,24 @@
   }
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
+  @media (max-width:1180px){
+    .movies-grid{grid-template-columns:repeat(3, minmax(0, 1fr));}
+  }
   @media (max-width:860px){
     .detail-body{grid-template-columns:1fr}
     .billboard-content{padding:6.5rem 1.25rem 3rem}
     .catalog-section{margin-top:-1.5rem}
   }
+  @media (max-width:640px){
+    .movies-grid{grid-template-columns:repeat(2, minmax(0, 1fr));gap:.85rem;}
+    .card-controls{grid-template-columns:1fr 1fr;gap:.35rem;}
+    .card-btn.play-sm{grid-column:1 / -1;}
+  }
 </style>
 </head>
 <body>
 
-<!-- ============ GET STARTED (FULL SIGN-IN REQUIRED) ============ -->
+<!-- ============ GET STARTED (GOOGLE SIGN-IN ONLY) ============ -->
 <div class="getstarted" id="getstarted">
   <header class="gs-header">
     <div class="logo">
@@ -646,49 +634,26 @@
     <div class="content">
       <img src="https://files.catbox.moe/4u5ypw.png" alt="KCNXFLIX">
       <h1 data-i18n="heroHeadline">Unlimited movies, shows, and more</h1>
-      <p class="gs-sub" data-i18n="heroSub">Sign in with your Google or verified Email account to unlock your KCNXFLIX profile, likes, and watchlist.</p>
+      <p class="gs-sub" data-i18n="heroSub">Sign in once with Google to save your session in localStorage along with your profile icon, likes, and watchlist.</p>
       <button class="btn-primary" id="openAuthBtn" type="button">
-        <span data-i18n="signInCta">Sign In to KCNXFLIX</span>
+        <span data-i18n="signInCta">Sign In with Google</span>
         <svg viewBox="0 0 24 24" fill="none"><path fill="currentColor" fill-rule="evenodd" d="m15.586 12-7.293 7.293 1.414 1.414 8-8a1 1 0 0 0 0-1.414l-8-8-1.414 1.414z" clip-rule="evenodd"/></svg>
       </button>
     </div>
   </section>
 </div>
 
-<!-- ============ FIREBASE FULL SIGN-IN MODAL (NO ANONYMOUS LOGIN) ============ -->
+<!-- ============ GOOGLE SIGN-IN MODAL (NO EMAIL VERIFICATION) ============ -->
 <div class="auth-modal" id="authModal" aria-hidden="true">
   <div class="auth-box">
     <button class="auth-close" id="authCloseBtn" type="button" aria-label="Close">✕</button>
-    <h2 data-i18n="authTitle">Sign In to KCNXFLIX</h2>
-    <p class="sub" data-i18n="authSub">Full account sign-in via Google or Firebase Email verification.</p>
+    <h2 data-i18n="authTitle">Sign In with Google</h2>
+    <p class="sub" data-i18n="authSub">Your Google session is stored in localStorage so you stay signed in automatically.</p>
 
     <button class="btn-google" id="googleSignInBtn" type="button">
       <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
       <span>Continue with Google</span>
     </button>
-
-    <div class="auth-divider">or Firebase Email Auth</div>
-
-    <div class="auth-tabs">
-      <button type="button" class="auth-tab active" id="tabEmailLink">Email Link</button>
-      <button type="button" class="auth-tab" id="tabEmailPass">Email & Password</button>
-    </div>
-
-    <!-- Mode A: Firebase Passwordless Email Sign-In Link -->
-    <form id="emailLinkForm">
-      <input type="email" class="auth-input" id="linkEmailInput" placeholder="Enter your email address" required autocomplete="email">
-      <button type="submit" class="btn-submit">Send Firebase Sign-In Link</button>
-    </form>
-
-    <!-- Mode B: Firebase Email + Password with Real Email Verification -->
-    <form id="emailPassForm" style="display:none">
-      <input type="email" class="auth-input" id="passEmailInput" placeholder="Email address" required autocomplete="email">
-      <input type="password" class="auth-input" id="passPasswordInput" placeholder="Password (min 6 chars)" required minlength="6" autocomplete="current-password">
-      <div style="display:flex;gap:.5rem">
-        <button type="submit" class="btn-submit" id="emailLoginBtn">Sign In</button>
-        <button type="button" class="btn-submit" id="emailRegisterBtn" style="background:linear-gradient(135deg,#e2262c,#ea580c)">Create + Verify Email</button>
-      </div>
-    </form>
 
     <div class="auth-status" id="authStatus"></div>
   </div>
@@ -739,12 +704,12 @@
     </div>
   </section>
 
-  <!-- 5 MOVIE CARDS ONLY (NO INTERCHANGE OF COVERS) -->
+  <!-- 5 MOVIE CARDS WITH EXACT DEDICATED COVERS (NO INTERCHANGE) -->
   <section class="catalog-section" id="catalogSection">
     <div class="section-head">
       <div>
         <h2 class="section-title" data-i18n="moviesHeading">KCNXFLIX 5 Featured Titles</h2>
-        <p class="section-sub" data-i18n="moviesSub">Each title uses its dedicated cover art with like, watchlist, and share actions.</p>
+        <p class="section-sub" data-i18n="moviesSub">Each card has its exact assigned cover image, aligned layout, like, watchlist, and share.</p>
       </div>
     </div>
 
@@ -806,7 +771,7 @@
       <div class="profile-avatar-lg" id="drawerAvatar">K</div>
       <div>
         <div style="font-weight:800;font-size:1.05rem" id="drawerDisplayName">Member</div>
-        <div style="font-size:.8rem;color:var(--muted)" id="drawerEmail">user@kcnxflix.app</div>
+        <div style="font-size:.8rem;color:var(--muted)" id="drawerEmail">user@gmail.com</div>
         <div class="uid-code" id="drawerUid">UID: loading...</div>
       </div>
     </div>
@@ -814,8 +779,8 @@
     <div>
       <label style="display:block;font-size:.82rem;font-weight:700;margin-bottom:.4rem">Display Name</label>
       <div style="display:flex;gap:.5rem">
-        <input type="text" class="auth-input" id="profileNameInput" placeholder="Enter display name" style="margin-bottom:0">
-        <button type="button" class="btn-submit" id="saveProfileBtn" style="width:auto;padding:.65rem 1rem">Save</button>
+        <input type="text" class="auth-input" id="profileNameInput" placeholder="Enter display name">
+        <button type="button" class="btn-submit" id="saveProfileBtn">Save</button>
       </div>
     </div>
 
@@ -827,8 +792,8 @@
     <div>
       <label style="display:block;font-size:.82rem;font-weight:700;margin-bottom:.4rem">Custom Profile Icon Image URL</label>
       <div style="display:flex;gap:.5rem">
-        <input type="url" class="auth-input" id="customAvatarUrlInput" placeholder="https://.../avatar.png" style="margin-bottom:0">
-        <button type="button" class="btn-submit" id="applyAvatarUrlBtn" style="width:auto;padding:.65rem 1rem">Set</button>
+        <input type="url" class="auth-input" id="customAvatarUrlInput" placeholder="https://.../avatar.png">
+        <button type="button" class="btn-submit" id="applyAvatarUrlBtn">Set</button>
       </div>
     </div>
 
@@ -862,7 +827,7 @@
     <div class="setting-row">
       <div>
         <div class="setting-label">Autoplay Intro Video</div>
-        <div class="setting-desc">Play KCNXFLIX intro right after sign-in</div>
+        <div class="setting-desc">Play KCNXFLIX intro when launching</div>
       </div>
       <input type="checkbox" id="prefIntroVideo" checked style="width:18px;height:18px;accent-color:#ea580c;cursor:pointer">
     </div>
@@ -904,13 +869,15 @@
 (function(){
   "use strict";
 
+  var AUTH_STORAGE_KEY = "kcnxflix_google_user_v1";
+
   var I18N = {
     en: {
       heroHeadline: "Unlimited movies, shows, and more",
-      heroSub: "Sign in with your Google or verified Email account to unlock your KCNXFLIX profile, likes, and watchlist.",
-      signInCta: "Sign In to KCNXFLIX",
-      authTitle: "Sign In to KCNXFLIX",
-      authSub: "Full account sign-in via Google or Firebase Email verification.",
+      heroSub: "Sign in once with Google to save your session in localStorage along with your profile icon, likes, and watchlist.",
+      signInCta: "Sign In with Google",
+      authTitle: "Sign In with Google",
+      authSub: "Your Google session is stored in localStorage so you stay signed in automatically.",
       featured: "Featured",
       play: "Play",
       moreInfo: "More Info",
@@ -920,7 +887,7 @@
       back: "Back",
       settings: "Settings",
       moviesHeading: "KCNXFLIX 5 Featured Titles",
-      moviesSub: "Each title uses its dedicated cover art with like, watchlist, and share actions.",
+      moviesSub: "Each card has its exact assigned cover image, aligned layout, like, watchlist, and share.",
       synopsisLabel: "Synopsis",
       directorLabel: "Director",
       castLabel: "Cast",
@@ -928,10 +895,10 @@
     },
     hi: {
       heroHeadline: "असीमित फिल्में, शोज़ और बहुत कुछ",
-      heroSub: "अपनी प्रोफ़ाइल, लाइक्स और वॉचलिस्ट पाने के लिए Google या सत्यापित ईमेल से साइन इन करें।",
-      signInCta: "KCNXFLIX में साइन इन करें",
-      authTitle: "KCNXFLIX में साइन इन करें",
-      authSub: "Google या Firebase ईमेल सत्यापन के माध्यम से पूर्ण साइन-इन।",
+      heroSub: "अपना सेशन localStorage में सेव करने के लिए Google से साइन इन करें — दोबारा लॉगिन की ज़रूरत नहीं।",
+      signInCta: "Google से साइन इन करें",
+      authTitle: "Google से साइन इन करें",
+      authSub: "आपका Google सेशन localStorage में सेव रहता है ताकि आप स्वचालित रूप से लॉगिन रहें।",
       featured: "विशेष प्रस्तुति",
       play: "चलाएँ",
       moreInfo: "अधिक जानकारी",
@@ -941,7 +908,7 @@
       back: "वापस",
       settings: "सेटिंग्स",
       moviesHeading: "KCNXFLIX की 5 प्रमुख फ़िल्में",
-      moviesSub: "प्रत्येक फ़िल्म का अपना निर्धारित कवर, लाइक, वॉचलिस्ट और शेयर विकल्प है।",
+      moviesSub: "प्रत्येक कार्ड में उसका निर्धारित कवर, सही अलाइनमेंट, लाइक, वॉचलिस्ट और शेयर विकल्प है।",
       synopsisLabel: "कहानी",
       directorLabel: "निर्देशक",
       castLabel: "कलाकार",
@@ -950,21 +917,22 @@
   };
 
   /* ============================================================
-     STRICTLY 5 MOVIES WITH 5 DEDICATED COVERS (NO INTERCHANGE)
-     1. Ranabaali -> https://files.catbox.moe/1tb4j0.jpg
-     2. 418 -> https://files.catbox.moe/tfv9ys.webp
-     3. Coolie -> https://files.catbox.moe/ouq00m.webp
-     4. Dhurandhar 2 – The Revenge -> https://files.catbox.moe/xfph3b.webp
+     STRICTLY 5 MOVIES WITH EXACT COVER IMAGES FROM IMAGE
+     (Excluding the crossed-out Guarding Star item; NO interchange)
+     1. Ranabaali -> https://files.catbox.moe/epzngs.webp
+     2. Dhurandhar 2 – The Revenge -> https://files.catbox.moe/xfph3b.webp
+     3. 418 -> https://files.catbox.moe/tfv9ys.webp
+     4. Coolie -> https://files.catbox.moe/1tb4j0.jpg
      5. Mission Mangal -> https://files.catbox.moe/t2sdxj.jpg
      ============================================================ */
   var MOVIES = [
     {
       id: "movie1",
       playbackId: "GQNt43pXVCZwfoDKWfskoZO49uiaXGmUMzUwJ2qfZLc",
-      cover: "https://files.catbox.moe/1tb4j0.jpg",
+      cover: "https://files.catbox.moe/epzngs.webp",
       badge: "New",
       title: { en: "Ranabaali", hi: "रणबाली" },
-      meta: { en: "2024 · U/A 16+ · 2h 12m · Action", hi: "2024 · U/A 16+ · 2घं 12मि · एक्शन" },
+      meta: { en: "2024 · U/A 16+ · Action", hi: "2024 · U/A 16+ · एक्शन" },
       synopsis: {
         en: "A fearless warrior rises against a ruthless empire, carving his name through blood, betrayal and fire.",
         hi: "एक निडर योद्धा क्रूर साम्राज्य के विरुद्ध खड़ा होता है, खून, विश्वासघात और आग के बीच अपना नाम गढ़ता है।"
@@ -979,49 +947,11 @@
     },
     {
       id: "movie2",
-      playbackId: "nGjzpY2xyH4upcctOiYcCi1mIdeUES7gm005vkARezvY",
-      cover: "https://files.catbox.moe/tfv9ys.webp",
-      badge: "Trending",
-      title: { en: "418", hi: "418" },
-      meta: { en: "2025 · U/A 13+ · 1h 58m · Thriller", hi: "2025 · U/A 13+ · 1घं 58मि · थ्रिलर" },
-      synopsis: {
-        en: "A cryptic radio signal sends a small town into chaos. The number 418 holds the key to everything.",
-        hi: "एक रहस्यमय रेडियो संकेत एक छोटे शहर को अराजकता में धकेल देता है। संख्या 418 सब कुछ का रहस्य समेटे हुए है।"
-      },
-      director: ["N. Kapoor"],
-      cast: [
-        { n: "Aditya Sen", r: "Ravi" },
-        { n: "Priya Malhotra", r: "Inspector Nisha" },
-        { n: "Karan Bhatia", r: "The Voice" }
-      ],
-      details: ["Dolby Vision", "Hindi · English"]
-    },
-    {
-      id: "movie3",
-      playbackId: "3gQlJ8WdCI397fh9ddDjJ01f16TNFixtDJccULfeC2eQ",
-      cover: "https://files.catbox.moe/ouq00m.webp",
-      badge: "Drama",
-      title: { en: "Coolie", hi: "कुली" },
-      meta: { en: "2024 · U/A 13+ · 2h 05m · Drama", hi: "2024 · U/A 13+ · 2घं 05मि · ड्रामा" },
-      synopsis: {
-        en: "The untold story of the hands that built a city — and the man who carried its weight on his shoulders.",
-        hi: "उन हाथों की अनकही कहानी जिन्होंने एक शहर बनाया — और उस आदमी की, जिसने उसका बोझ अपने कंधों पर उठाया।"
-      },
-      director: ["R. Deshmukh"],
-      cast: [
-        { n: "Salim Khan", r: "Coolie" },
-        { n: "Meena Pillai", r: "Lakshmi" },
-        { n: "Dev Anand", r: "The Contractor" }
-      ],
-      details: ["4K", "Dolby Atmos", "Hindi · Tamil"]
-    },
-    {
-      id: "movie4",
       playbackId: "wxRk4XxOPIgkptGhxa302GXICyDw2DS02beHLW2302apB00",
       cover: "https://files.catbox.moe/xfph3b.webp",
       badge: "Premiere",
       title: { en: "Dhurandhar 2 – The Revenge", hi: "धुरंधर 2 – द रिवेंज" },
-      meta: { en: "2025 · U/A 16+ · 2h 24m · Action", hi: "2025 · U/A 16+ · 2घं 24मि · एक्शन" },
+      meta: { en: "2025 · U/A 16+ · Action", hi: "2025 · U/A 16+ · एक्शन" },
       synopsis: {
         en: "Betrayed and left for dead, Dhurandhar returns with nothing to lose — and an entire empire to burn.",
         hi: "धोखा और मौत के मुँह से लौटा धुरंधर — अब उसके पास खोने को कुछ नहीं, और जलाने को पूरा साम्राज्य है।"
@@ -1035,12 +965,50 @@
       details: ["IMAX Enhanced", "Dolby Atmos", "Hindi · Punjabi"]
     },
     {
+      id: "movie3",
+      playbackId: "nGjzpY2xyH4upcctOiYcCi1mIdeUES7gm005vkARezvY",
+      cover: "https://files.catbox.moe/tfv9ys.webp",
+      badge: "Trending",
+      title: { en: "418", hi: "418" },
+      meta: { en: "2025 · U/A 13+ · Thriller", hi: "2025 · U/A 13+ · थ्रिलर" },
+      synopsis: {
+        en: "A cryptic radio signal sends a small town into chaos. The number 418 holds the key to everything.",
+        hi: "एक रहस्यमय रेडियो संकेत एक छोटे शहर को अराजकता में धकेल देता है। संख्या 418 सब कुछ का रहस्य समेटे हुए है।"
+      },
+      director: ["N. Kapoor"],
+      cast: [
+        { n: "Aditya Sen", r: "Ravi" },
+        { n: "Priya Malhotra", r: "Inspector Nisha" },
+        { n: "Karan Bhatia", r: "The Voice" }
+      ],
+      details: ["Dolby Vision", "Hindi · English"]
+    },
+    {
+      id: "movie4",
+      playbackId: "3gQlJ8WdCI397fh9ddDjJ01f16TNFixtDJccULfeC2eQ",
+      cover: "https://files.catbox.moe/1tb4j0.jpg",
+      badge: "Drama",
+      title: { en: "Coolie", hi: "कुली" },
+      meta: { en: "2024 · U/A 13+ · Drama", hi: "2024 · U/A 13+ · ड्रामा" },
+      synopsis: {
+        en: "The untold story of the hands that built a city — and the man who carried its weight on his shoulders.",
+        hi: "उन हाथों की अनकही कहानी जिन्होंने एक शहर बनाया — और उस आदमी की, जिसने उसका बोझ अपने कंधों पर उठाया।"
+      },
+      director: ["R. Deshmukh"],
+      cast: [
+        { n: "Salim Khan", r: "Coolie" },
+        { n: "Meena Pillai", r: "Lakshmi" },
+        { n: "Dev Anand", r: "The Contractor" }
+      ],
+      details: ["4K", "Dolby Atmos", "Hindi · Tamil"]
+    },
+    {
       id: "movie5",
       playbackId: "ONJQcGA3CoeaknJun00vcEmFWk23019SU5ndAuRyFslOo",
       cover: "https://files.catbox.moe/t2sdxj.jpg",
       badge: "Featured",
       title: { en: "Mission Mangal", hi: "मिशन मंगल" },
-      meta: { en: "2019 · U/A 13+ · 2h 10m · Drama", hi: "2019 · U/A 13+ · 2घं 10मि · ड्रामा" },
+      meta: { en: "2019 · U/A 13+ · Drama", hi: "2019 · U/A 13+ · ड्रामा" },
       synopsis: {
         en: "Based on India's Mars Orbiter Mission — a team of ISRO scientists race against impossible odds to put a satellite into Mars orbit on the first attempt.",
         hi: "भारत के मंगल ऑर्बिटर मिशन पर आधारित — ISRO के वैज्ञानिकों की टीम पहले ही प्रयास में मंगल की कक्षा में उपग्रह स्थापित करने की असंभव चुनौती से जूझती है।"
@@ -1056,7 +1024,7 @@
     }
   ];
 
-  var FEATURED = MOVIES[4]; // Mission Mangal -> https://files.catbox.moe/t2sdxj.jpg
+  var FEATURED = MOVIES[4];
 
   var AVATAR_PRESETS = [
     { id: "p1", label: "K", bg: "linear-gradient(135deg,#7c3aed,#ea580c)" },
@@ -1079,6 +1047,38 @@
       showLikes: true
     }
   };
+
+  function persistGoogleUserToLocalStorage(firebaseUser){
+    if (!firebaseUser || firebaseUser.isAnonymous) return null;
+    var record = {
+      uid: firebaseUser.uid,
+      email: firebaseUser.email || "",
+      displayName: firebaseUser.displayName || "",
+      photoURL: firebaseUser.photoURL || "",
+      provider: "google",
+      savedAt: Date.now()
+    };
+    try {
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(record));
+    } catch(e){}
+    return record;
+  }
+
+  function readSavedGoogleUserFromLocalStorage(){
+    try {
+      var raw = localStorage.getItem(AUTH_STORAGE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.uid) return parsed;
+    } catch(e){}
+    return null;
+  }
+
+  function clearSavedGoogleUserFromLocalStorage(){
+    try {
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+    } catch(e){}
+  }
 
   function storageKey(){
     var uid = (state.user && state.user.uid) ? state.user.uid : "default";
@@ -1147,14 +1147,10 @@
   });
 
   /* ============================================================
-     FIREBASE AUTH (NO ANONYMOUS LOGIN; REAL SDK EMAIL VERIFICATION)
+     GOOGLE SIGN-IN + LOCALSTORAGE PERSISTENCE
      ============================================================ */
   var authModal = document.getElementById("authModal");
   var authStatus = document.getElementById("authStatus");
-  var tabEmailLink = document.getElementById("tabEmailLink");
-  var tabEmailPass = document.getElementById("tabEmailPass");
-  var emailLinkForm = document.getElementById("emailLinkForm");
-  var emailPassForm = document.getElementById("emailPassForm");
 
   function openAuthModal(){
     authStatus.textContent = "";
@@ -1169,136 +1165,72 @@
   document.getElementById("openAuthBtn").addEventListener("click", openAuthModal);
   document.getElementById("authCloseBtn").addEventListener("click", closeAuthModal);
 
-  tabEmailLink.addEventListener("click", function(){
-    tabEmailLink.classList.add("active");
-    tabEmailPass.classList.remove("active");
-    emailLinkForm.style.display = "block";
-    emailPassForm.style.display = "none";
-    authStatus.textContent = "";
-  });
-
-  tabEmailPass.addEventListener("click", function(){
-    tabEmailPass.classList.add("active");
-    tabEmailLink.classList.remove("active");
-    emailPassForm.style.display = "block";
-    emailLinkForm.style.display = "none";
-    authStatus.textContent = "";
-  });
-
   document.getElementById("googleSignInBtn").addEventListener("click", function(){
     var fb = window.__kcnxFirebase;
     if (!fb) return;
-    authStatus.textContent = "Connecting to Google Sign-In...";
+    authStatus.textContent = "Connecting to Google...";
     fb.signInWithPopup(fb.auth, fb.googleProvider)
       .then(function(res){
-        authStatus.textContent = "Signed in as " + (res.user.email || res.user.displayName);
+        var saved = persistGoogleUserToLocalStorage(res.user);
+        state.user = saved;
+        loadUserState();
+        if (!state.avatarUrl && saved && saved.photoURL){
+          state.avatarUrl = saved.photoURL;
+          saveUserState();
+        }
+        syncProfileUI();
+        syncSettingsUI();
+        authStatus.textContent = "Signed in & saved to localStorage!";
         setTimeout(function(){
           closeAuthModal();
-          launchAfterSignIn();
-        }, 450);
+          launchAfterSignIn(true);
+        }, 350);
       })
       .catch(function(err){
         authStatus.textContent = err.message || "Google sign-in failed.";
       });
   });
 
-  emailLinkForm.addEventListener("submit", function(e){
-    e.preventDefault();
-    var fb = window.__kcnxFirebase;
-    var email = document.getElementById("linkEmailInput").value.trim();
-    if (!fb || !email) return;
-    var actionCodeSettings = {
-      url: window.location.href,
-      handleCodeInApp: true
-    };
-    authStatus.textContent = "Sending Firebase sign-in link...";
-    window.localStorage.setItem("kcnx_email_for_signin", email);
-    fb.sendSignInLinkToEmail(fb.auth, email, actionCodeSettings)
-      .then(function(){
-        authStatus.textContent = "Firebase verification link sent to " + email + ". Open your inbox and click the link.";
-      })
-      .catch(function(err){
-        authStatus.textContent = err.message || "Could not send sign-in link.";
-      });
-  });
-
-  document.getElementById("emailLoginBtn").addEventListener("click", function(){
-    var fb = window.__kcnxFirebase;
-    var email = document.getElementById("passEmailInput").value.trim();
-    var pass = document.getElementById("passPasswordInput").value;
-    if (!fb || !email || !pass) return;
-    authStatus.textContent = "Signing in...";
-    fb.signInWithEmailAndPassword(fb.auth, email, pass)
-      .then(function(res){
-        authStatus.textContent = "Signed in!";
-        setTimeout(function(){
-          closeAuthModal();
-          launchAfterSignIn();
-        }, 400);
-      })
-      .catch(function(err){
-        authStatus.textContent = err.message || "Sign-in failed.";
-      });
-  });
-
-  document.getElementById("emailRegisterBtn").addEventListener("click", function(){
-    var fb = window.__kcnxFirebase;
-    var email = document.getElementById("passEmailInput").value.trim();
-    var pass = document.getElementById("passPasswordInput").value;
-    if (!fb || !email || pass.length < 6){
-      authStatus.textContent = "Enter a valid email and password (6+ characters).";
-      return;
-    }
-    authStatus.textContent = "Creating account & sending Firebase verification email...";
-    fb.createUserWithEmailAndPassword(fb.auth, email, pass)
-      .then(function(cred){
-        return fb.sendEmailVerification(cred.user).then(function(){
-          authStatus.textContent = "Account created! Verification email sent via Firebase to " + email + ".";
-          setTimeout(function(){
-            closeAuthModal();
-            launchAfterSignIn();
-          }, 900);
-        });
-      })
-      .catch(function(err){
-        authStatus.textContent = err.message || "Registration failed.";
-      });
-  });
-
   function signOutUser(){
+    clearSavedGoogleUserFromLocalStorage();
+    state.user = null;
     var fb = window.__kcnxFirebase;
-    if (fb && fb.auth.currentUser){
-      fb.signOut(fb.auth).then(function(){
-        state.user = null;
-        document.getElementById("app").classList.remove("active");
-        document.getElementById("getstarted").style.display = "block";
-        closeProfileDrawer();
-        showToast("Signed out");
-      });
+    if (fb && fb.auth && fb.auth.currentUser){
+      fb.signOut(fb.auth).catch(function(){});
     }
+    document.getElementById("app").classList.remove("active");
+    document.getElementById("getstarted").style.display = "block";
+    closeProfileDrawer();
+    showToast("Signed out");
   }
   document.getElementById("drawerSignOutBtn").addEventListener("click", signOutUser);
 
-  window.__onKcnxAuthChanged = function(user){
-    state.user = user;
-    if (user){
+  window.__onKcnxAuthChanged = function(firebaseUser){
+    if (firebaseUser){
+      var saved = persistGoogleUserToLocalStorage(firebaseUser);
+      state.user = saved;
       loadUserState();
+      if (!state.avatarUrl && saved && saved.photoURL){
+        state.avatarUrl = saved.photoURL;
+        saveUserState();
+      }
       syncProfileUI();
       syncSettingsUI();
-      renderMoviesGrid();
-      renderWatchlist();
-      renderBillboard();
+      if (!document.getElementById("app").classList.contains("active")){
+        showApp();
+      }
+    } else {
+      var cached = readSavedGoogleUserFromLocalStorage();
+      if (cached){
+        state.user = cached;
+        loadUserState();
+        syncProfileUI();
+        syncSettingsUI();
+        if (!document.getElementById("app").classList.contains("active")){
+          showApp();
+        }
+      }
     }
-  };
-
-  window.__onKcnxAuthSuccess = function(user){
-    if (user){
-      state.user = user;
-      loadUserState();
-      syncProfileUI();
-      syncSettingsUI();
-    }
-    launchAfterSignIn();
   };
 
   /* ============================================================
@@ -1323,8 +1255,8 @@
     window.scrollTo(0, 0);
   }
 
-  function launchAfterSignIn(){
-    if (!state.settings.introVideo){
+  function launchAfterSignIn(playIntro){
+    if (!playIntro || !state.settings.introVideo){
       showApp();
       return;
     }
@@ -1375,7 +1307,7 @@
   function syncProfileUI(){
     var name = getDisplayName();
     var uid = (state.user && state.user.uid) ? state.user.uid : "NO_USER_ID";
-    var email = (state.user && state.user.email) ? state.user.email : "Verified Account";
+    var email = (state.user && state.user.email) ? state.user.email : "Google Account";
 
     document.getElementById("topUserName").textContent = name;
     document.getElementById("drawerDisplayName").textContent = name;
@@ -1457,7 +1389,7 @@
   document.getElementById("resetPrefsBtn").addEventListener("click", function(){
     state.customName = "";
     state.avatarPreset = "p1";
-    state.avatarUrl = "";
+    state.avatarUrl = (state.user && state.user.photoURL) ? state.user.photoURL : "";
     state.likes = [];
     state.watchlist = [];
     state.settings = { introVideo: true, showLikes: true };
@@ -1562,7 +1494,6 @@
     var grid = document.getElementById("moviesGrid");
     grid.innerHTML = "";
 
-    // Strictly renders the 5 movies with their exact 5 non-interchanged covers
     MOVIES.forEach(function(m){
       var card = document.createElement("article");
       card.className = "movie-card";
@@ -1607,7 +1538,7 @@
       likeBtn.type = "button";
       var liked = isLiked(m.id);
       likeBtn.className = "card-btn" + (liked && state.settings.showLikes ? " liked" : "");
-      likeBtn.textContent = (liked ? "♥" : "♡") + (liked && state.settings.showLikes ? " Liked" : "");
+      likeBtn.textContent = liked ? "♥" : "♡";
       likeBtn.title = I18N[state.lang].like;
       likeBtn.addEventListener("click", function(){ toggleLike(m.id); });
 
@@ -1615,7 +1546,7 @@
       watchBtn.type = "button";
       var saved = isInWatchlist(m.id);
       watchBtn.className = "card-btn" + (saved ? " saved" : "");
-      watchBtn.textContent = saved ? "✓ Saved" : "+ List";
+      watchBtn.textContent = saved ? "✓" : "+";
       watchBtn.title = I18N[state.lang].watchlist;
       watchBtn.addEventListener("click", function(){ toggleWatchlist(m.id); });
 
@@ -1798,9 +1729,20 @@
     else topbar.classList.remove("scrolled");
   }, { passive: true });
 
-  syncProfileUI();
-  syncSettingsUI();
-  setLang("en");
+  // Instant restore from localStorage on page load so users stay logged in
+  var cachedUser = readSavedGoogleUserFromLocalStorage();
+  if (cachedUser){
+    state.user = cachedUser;
+    loadUserState();
+    syncProfileUI();
+    syncSettingsUI();
+    setLang("en");
+    showApp();
+  } else {
+    syncProfileUI();
+    syncSettingsUI();
+    setLang("en");
+  }
 })();
 </script>
 </body>
