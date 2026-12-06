@@ -9,14 +9,12 @@
 <link rel="icon" type="image/png" href="https://files.catbox.moe/4u5ypw.png">
 <link rel="apple-touch-icon" href="https://files.catbox.moe/4u5ypw.png">
 <link rel="manifest" href='data:application/manifest+json,{"name":"KCNXFLIX","short_name":"KCNXFLIX","start_url":"/","display":"standalone","background_color":"%23000000","theme_color":"%23e2262c","icons":[{"src":"https://files.catbox.moe/4u5ypw.png","sizes":"512x512","type":"image/png","purpose":"any"}]}'>
-
-<!-- Preload Dolby badge -->
 <link rel="preload" as="image" href="https://files.catbox.moe/qf1k7o.webp">
 
-<!-- Firebase SDK with Auth -->
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDZW2thbHNWMpm1FAbW1-sbx911QOQZq8k",
@@ -29,99 +27,239 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+const db = getFirestore(app);
 
-// Expose auth methods globally for the main script
 window.kcnxAuth = auth;
+window.kcnxDb = db;
 window.kcnxSignIn = () => signInAnonymously(auth);
 window.kcnxSignOut = () => signOut(auth);
+window.kcnxSaveProfileToFirestore = async (uid, data) => {
+  await setDoc(doc(db, "users", uid), {
+    ...data,
+    verified: true,
+    updatedAt: serverTimestamp()
+  }, { merge: true });
+};
+window.kcnxLoadProfileFromFirestore = async (uid) => {
+  const snap = await getDoc(doc(db, "users", uid));
+  return snap.exists() ? snap.data() : null;
+};
 </script>
 
 <style>
   :root{
-    --kcnx-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-                 "Helvetica Neue", Arial, "Noto Sans", sans-serif;
-    --red:#e2262c;
-    --red-dark:#b81c22;
-    --bg:#0b0b0f;
-    --muted:rgba(255,255,255,.68);
-    --ease:cubic-bezier(.2,.8,.2,1);
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --red: #e50914;
+    --red-hover: #f40612;
+    --bg: #08080b;
+    --surface: #121218;
+    --border: rgba(255,255,255,.12);
+    --ease: cubic-bezier(.22,.82,.24,1);
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html{scroll-behavior:smooth}
   body{
-    background:var(--bg);color:#fff;
-    font-family:var(--kcnx-sans);
+    background:var(--bg);
+    color:#fff;
+    font-family:var(--sans);
     -webkit-font-smoothing:antialiased;
     overflow-x:hidden;
   }
   body.locked{overflow:hidden}
   img{display:block;max-width:100%}
-  button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
+  button,input,select{font-family:inherit;color:inherit}
+  button{cursor:pointer;border:0;background:none}
 
-  /* ============ GET STARTED ============ */
-  .getstarted{position:relative;min-height:100vh;min-height:100svh}
-  .gs-header{
-    position:absolute;top:0;left:0;right:0;z-index:20;
-    display:flex;align-items:center;justify-content:space-between;
-    padding:1.4rem clamp(1rem,4vw,3.5rem);
-    background:linear-gradient(180deg,rgba(0,0,0,.85),transparent);
+  /* RGB FLOW CANVAS LAYER (diagonal light beams + flowing spectrum waves & particles) */
+  .rgb-flow-stage{
+    position:fixed;
+    inset:0;
+    z-index:0;
+    pointer-events:none;
+    overflow:hidden;
+    background:#040407;
   }
-  .logo{display:flex;align-items:center;gap:.7rem}
-  .logo img.main{width:clamp(36px,5vw,50px);height:auto}
-  .logo img.text{height:clamp(30px,4.4vw,42px);width:auto}
-  
+  .rgb-flow-stage canvas{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    display:block;
+  }
+  .rgb-flow-vignette{
+    position:absolute;
+    inset:0;
+    background:
+      radial-gradient(ellipse at 25% 30%, rgba(4,4,7,.18) 0%, rgba(4,4,7,.72) 78%, rgba(4,4,7,.92) 100%),
+      linear-gradient(180deg, rgba(4,4,7,.45) 0%, rgba(4,4,7,.25) 45%, rgba(8,8,11,.96) 100%);
+  }
+
+  /* HEADER */
+  .topbar{
+    position:fixed;
+    top:0;left:0;right:0;
+    z-index:80;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:1rem;
+    padding:1.15rem clamp(1rem,3.5vw,3rem);
+    background:linear-gradient(180deg,rgba(0,0,0,.88),transparent);
+    transition:background .3s,padding .3s;
+  }
+  .topbar.scrolled{
+    background:rgba(8,8,11,.94);
+    backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
+    padding:.75rem clamp(1rem,3.5vw,3rem);
+    border-bottom:1px solid rgba(255,255,255,.07);
+  }
+  .logo{display:flex;align-items:center;gap:.65rem}
+  .logo img.main{width:clamp(34px,4vw,44px);height:auto}
+  .logo img.text{height:clamp(26px,3.2vw,34px);width:auto}
+
+  .topbar-right{display:flex;align-items:center;gap:.85rem}
+
+  .user-pill{
+    display:inline-flex;
+    align-items:center;
+    gap:.45rem;
+    background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.14);
+    padding:.38rem .78rem;
+    border-radius:999px;
+    font-size:.86rem;
+    font-weight:600;
+  }
+  .user-avatar-dot{
+    width:24px;height:24px;border-radius:50%;
+    background:linear-gradient(135deg,#e50914,#ff7a18);
+    display:inline-flex;align-items:center;justify-content:center;
+    font-size:.74rem;font-weight:800;color:#fff;
+  }
+  .verified-tick{
+    width:17px;height:17px;
+    flex-shrink:0;
+    display:inline-block;
+  }
+
   .lang-wrap{position:relative;display:inline-flex;align-items:center}
+  .lang-wrap svg.gt-icon{
+    position:absolute;left:.72rem;width:16px;height:16px;pointer-events:none;
+  }
   .lang-select{
     appearance:none;-webkit-appearance:none;
-    background:rgba(0,0,0,.55);color:#fff;
-    border:1px solid rgba(255,255,255,.4);border-radius:4px;
-    padding:.5rem 2.2rem .5rem 2.4rem;font-size:.92rem;
+    background:rgba(0,0,0,.62);color:#fff;
+    border:1px solid rgba(255,255,255,.35);border-radius:4px;
+    padding:.46rem 2rem .46rem 2.25rem;font-size:.88rem;
     background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4'><path d='M6 9l6 6 6-6'/></svg>");
-    background-repeat:no-repeat;background-position:right .7rem center;
-    font-family:var(--kcnx-sans);
+    background-repeat:no-repeat;background-position:right .65rem center;
   }
-  .lang-wrap::before{
-    content:"";position:absolute;left:.75rem;width:16px;height:16px;pointer-events:none;
-    background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8'><circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18'/></svg>") center/contain no-repeat;
+  .sign-out-btn{
+    font-size:.84rem;font-weight:600;color:rgba(255,255,255,.78);
+    padding:.45rem .8rem;border-radius:4px;
+    border:1px solid rgba(255,255,255,.2);
+    background:rgba(0,0,0,.45);
+    transition:background .15s,color .15s;
+  }
+  .sign-out-btn:hover{background:rgba(255,255,255,.12);color:#fff}
+
+  /* ONBOARDING / PROFILE SETUP GATE */
+  .gate-screen{
+    position:relative;
+    z-index:10;
+    min-height:100vh;
+    min-height:100svh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:5.5rem 1.25rem 3rem;
+  }
+  .profile-card{
+    width:100%;
+    max-width:480px;
+    background:rgba(12,12,17,.84);
+    backdrop-filter:blur(18px);
+    -webkit-backdrop-filter:blur(18px);
+    border:1px solid rgba(255,255,255,.14);
+    border-radius:12px;
+    padding:2.2rem clamp(1.4rem,4vw,2.4rem);
+    box-shadow:0 28px 80px rgba(0,0,0,.85);
+  }
+  .profile-head{
+    display:flex;
+    align-items:center;
+    gap:.6rem;
+    margin-bottom:.45rem;
+  }
+  .profile-head h1{
+    font-size:1.75rem;
+    font-weight:800;
+    letter-spacing:-.02em;
+  }
+  .profile-sub{
+    font-size:.92rem;
+    color:rgba(255,255,255,.72);
+    margin-bottom:1.5rem;
+    line-height:1.45;
+  }
+  .form-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:.95rem;
+  }
+  .form-field{display:flex;flex-direction:column;gap:.38rem}
+  .form-field.full{grid-column:1 / -1}
+  .form-field label{
+    font-size:.78rem;
+    font-weight:600;
+    color:rgba(255,255,255,.75);
+    letter-spacing:.02em;
+  }
+  .form-field input,
+  .form-field select{
+    width:100%;
+    background:rgba(24,24,32,.9);
+    border:1px solid rgba(255,255,255,.18);
+    border-radius:6px;
+    padding:.78rem .9rem;
+    font-size:.94rem;
+    color:#fff;
+    outline:none;
+    transition:border-color .2s,background .2s;
+  }
+  .form-field input:focus,
+  .form-field select:focus{
+    border-color:#3897f0;
+    background:rgba(30,30,40,.98);
+  }
+  .btn-continue{
+    width:100%;
+    margin-top:1.35rem;
+    background:var(--red);
+    color:#fff;
+    font-size:1.05rem;
+    font-weight:700;
+    padding:.92rem 1.4rem;
+    border-radius:6px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:.5rem;
+    transition:background .2s,transform .12s;
+  }
+  .btn-continue:hover{background:var(--red-hover)}
+  .btn-continue:active{transform:scale(.985)}
+  .btn-continue:disabled{opacity:.65;cursor:wait}
+  .form-status{
+    margin-top:.75rem;
+    font-size:.82rem;
+    color:#ff8a8a;
+    min-height:1.1em;
+    text-align:center;
   }
 
-  .gs-hero{
-    position:relative;min-height:100vh;min-height:100svh;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;
-    text-align:center;padding:8rem 1.25rem 6rem;overflow:hidden;
-  }
-  .gs-hero .bg{
-    position:absolute;inset:0;z-index:0;
-    background:linear-gradient(90deg,#87ceeb 0%,#00008b 12.5%,#8a2be2 25%,#ff00ff 37.5%,#ffa500 50%,#ff2020 62.5%,#00ff00 75%,#0000ff 87.5%,#87ceeb 100%);
-    background-size:300% 100%;
-    animation:rgbFlow 6s linear infinite;
-  }
-  .gs-hero .bg::after{
-    content:"";position:absolute;inset:0;
-    background:radial-gradient(ellipse at center,transparent 30%,rgba(0,0,0,.82) 100%);
-  }
-  @keyframes rgbFlow{0%{background-position:0% 50%}100%{background-position:300% 50%}}
-  .gs-hero .content{
-    position:relative;z-index:2;max-width:720px;
-    display:flex;flex-direction:column;align-items:center;
-  }
-  .gs-hero .content > img{width:clamp(80px,15vw,130px);margin-bottom:1.2rem;
-    filter:drop-shadow(0 0 26px rgba(226,38,44,.7));
-    animation:iconFloat 5s ease-in-out infinite;}
-  @keyframes iconFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
-  .gs-hero h1{font-size:clamp(1.9rem,5.2vw,3.6rem);font-weight:900;line-height:1.08;
-    text-shadow:0 2px 24px rgba(0,0,0,.85);}
-  .btn-primary{
-    display:inline-flex;align-items:center;gap:.5rem;
-    background:var(--red);color:#fff;border-radius:4px;
-    padding:1rem 2.2rem;font-size:clamp(1rem,2vw,1.35rem);font-weight:700;
-    margin-top:1.7rem;transition:background .2s,transform .1s,box-shadow .2s;
-  }
-  .btn-primary:hover{background:var(--red-dark);box-shadow:0 0 26px rgba(226,38,44,.55)}
-  .btn-primary:active{transform:scale(.975)}
-  .btn-primary svg{width:22px;height:22px}
-
-  /* ============ INTRO ============ */
+  /* INTRO VIDEO */
   .intro{
     position:fixed;inset:0;z-index:9999;background:#000;
     display:flex;align-items:center;justify-content:center;
@@ -130,307 +268,486 @@ window.kcnxSignOut = () => signOut(auth);
   .intro.show{opacity:1;visibility:visible}
   .intro video{width:100%;height:100%;object-fit:contain;background:#000}
 
-  /* ============ APP ============ */
-  .app{display:none}
+  /* MAIN APP */
+  .app{
+    position:relative;
+    z-index:5;
+    display:none;
+    padding-bottom:4.5rem;
+  }
   .app.active{display:block}
 
-  .topbar{
-    position:fixed;top:0;left:0;right:0;z-index:60;
-    display:flex;align-items:center;justify-content:space-between;gap:1rem;
-    padding:1.2rem clamp(1rem,4vw,3.5rem);
-    background:linear-gradient(180deg,rgba(0,0,0,.85),transparent);
-    transition:background .3s,padding .3s;
-  }
-  .topbar.scrolled{background:rgba(8,8,12,.95);padding:.7rem clamp(1rem,4vw,3.5rem)}
-  .topbar .logo img.main{width:clamp(32px,4.4vw,44px)}
-  .topbar .logo img.text{height:clamp(26px,3.6vw,36px)}
-  
-  .topbar-right{display:flex;align-items:center;gap:1rem}
-  .sign-out-btn{
-    font-size:.85rem;font-weight:600;color:rgba(255,255,255,.65);
-    transition:color .15s;padding:.4rem .6rem;
-  }
-  .sign-out-btn:hover{color:#fff}
-
-  /* Billboard */
+  /* NETFLIX-STYLE BILLBOARD */
   .billboard{
-    position:relative;min-height:88vh;display:flex;align-items:flex-end;
-    overflow:hidden;isolation:isolate;background:#0a0204;
+    position:relative;
+    min-height:80vh;
+    display:flex;
+    align-items:flex-end;
+    overflow:hidden;
   }
   .billboard-backdrop{
-    position:absolute;inset:0;z-index:0;
-    background-size:cover;background-position:center 30%;
-    transform:scale(1.06);
-    animation:slowZoom 22s ease-in-out infinite alternate;
-    background-color:#0a0204;
+    position:absolute;
+    inset:0;
+    background-size:cover;
+    background-position:center 22%;
+    transform:scale(1.04);
+    transition:opacity .6s ease;
   }
-  @keyframes slowZoom{0%{transform:scale(1.03)}100%{transform:scale(1.13)}}
   .billboard::before{
-    content:"";position:absolute;inset:0;z-index:1;
+    content:"";
+    position:absolute;
+    inset:0;
     background:
-      linear-gradient(90deg,rgba(0,0,0,.92) 0%,rgba(0,0,0,.6) 35%,transparent 65%),
-      linear-gradient(0deg,#0b0b0f 2%,rgba(0,0,0,.55) 40%,transparent 70%);
+      linear-gradient(90deg, rgba(8,8,11,.94) 0%, rgba(8,8,11,.62) 42%, rgba(8,8,11,.15) 100%),
+      linear-gradient(0deg, #08080b 4%, rgba(8,8,11,.55) 38%, rgba(8,8,11,.25) 100%);
   }
   .billboard-content{
-    position:relative;z-index:2;max-width:640px;
-    padding:8rem clamp(1.25rem,5vw,5rem) 4rem;
-    animation:fadeUp .9s var(--ease) both;
-  }
-  @keyframes fadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
-  .eyebrow{font-size:.78rem;font-weight:800;letter-spacing:.18em;color:var(--red);
-    text-transform:uppercase;margin-bottom:.7rem}
-  .billboard-title{font-size:clamp(2.2rem,6vw,4.4rem);font-weight:900;line-height:1;
-    letter-spacing:-.02em;text-shadow:0 4px 24px rgba(0,0,0,.65)}
-  .billboard-meta{margin-top:.9rem;color:rgba(255,255,255,.82);
-    font-size:clamp(.85rem,1.6vw,1rem)}
-  .billboard-synopsis{margin-top:1rem;max-width:540px;color:rgba(255,255,255,.9);
-    font-size:clamp(.92rem,1.7vw,1.02rem);line-height:1.55}
-  .billboard-actions{margin-top:1.6rem;display:flex;gap:.75rem;flex-wrap:wrap}
-
-  .btn-play,.btn-info{
-    display:inline-flex;align-items:center;gap:.5rem;border-radius:4px;
-    padding:.85rem 1.6rem;font-size:1rem;font-weight:700;
-    transition:transform .15s var(--ease),background .2s;
-  }
-  .btn-play{background:#fff;color:#111}
-  .btn-play:hover{background:#e6e6e6;transform:scale(1.03)}
-  .btn-play svg{width:20px;height:20px}
-  .btn-info{background:rgba(90,90,95,.7);color:#fff;
-    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-  .btn-info:hover{background:rgba(120,120,125,.8);transform:scale(1.03)}
-  .btn-info svg{width:20px;height:20px}
-
-  /* Rows */
-  .row-section{position:relative;z-index:3;margin-top:-4rem;
-    padding:0 clamp(1rem,4vw,3rem)}
-  .row-title{font-size:clamp(1.15rem,2.2vw,1.5rem);font-weight:800;
-    margin-bottom:1rem;letter-spacing:.02em}
-  .row-track{
-    display:flex;gap:.9rem;overflow-x:auto;padding:.4rem 2px 2rem;
-    scroll-snap-type:x proximity;scroll-behavior:smooth;
-    scrollbar-width:thin;scrollbar-color:#3a3a3a transparent;
-  }
-  .row-track::-webkit-scrollbar{height:8px}
-  .row-track::-webkit-scrollbar-track{background:transparent}
-  .row-track::-webkit-scrollbar-thumb{background:#3a3a3a;border-radius:4px}
-
-  .card{
-    flex:0 0 auto;
-    width:clamp(260px,30vw,340px);
-    aspect-ratio:16/9;
-    border-radius:8px;
-    overflow:hidden;
     position:relative;
-    background:#111;
-    box-shadow:0 8px 26px rgba(0,0,0,.55);
+    z-index:2;
+    max-width:650px;
+    padding:7.5rem clamp(1.25rem,4vw,3.5rem) 3.2rem;
+  }
+  .billboard-title{
+    font-size:clamp(2.2rem,5.4vw,4.1rem);
+    font-weight:900;
+    line-height:1.03;
+    letter-spacing:-.02em;
+    text-shadow:0 4px 26px rgba(0,0,0,.75);
+  }
+  .billboard-meta{
+    margin-top:.85rem;
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:.65rem;
+    font-size:.94rem;
+    color:rgba(255,255,255,.86);
+  }
+  .imdb-tag{
+    display:inline-flex;
+    align-items:center;
+    gap:.35rem;
+    background:#f5c518;
+    color:#000;
+    font-weight:900;
+    font-size:.76rem;
+    padding:.18rem .46rem;
+    border-radius:3px;
+    letter-spacing:.02em;
+  }
+  .meta-sep{
+    width:1px;height:13px;background:rgba(255,255,255,.32);display:inline-block;
+  }
+  .billboard-synopsis{
+    margin-top:.95rem;
+    font-size:1rem;
+    line-height:1.55;
+    color:rgba(255,255,255,.9);
+    max-width:560px;
+  }
+  .billboard-actions{
+    margin-top:1.5rem;
+    display:flex;
+    gap:.8rem;
+    flex-wrap:wrap;
+  }
+  .btn-play,.btn-info{
+    display:inline-flex;align-items:center;gap:.55rem;
+    border-radius:4px;padding:.82rem 1.65rem;
+    font-size:1rem;font-weight:700;
+    transition:transform .16s var(--ease),background .2s;
+  }
+  .btn-play{background:#fff;color:#0b0b0f}
+  .btn-play:hover{background:rgba(255,255,255,.84);transform:scale(1.03)}
+  .btn-info{
+    background:rgba(109,109,110,.65);color:#fff;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  }
+  .btn-info:hover{background:rgba(109,109,110,.45);transform:scale(1.03)}
+  .btn-play svg,.btn-info svg{width:20px;height:20px}
+
+  /* 5 ROWS x 5 COLUMNS DESKTOP MATRIX / SINGLE TILE COLUMN ON MOBILE */
+  .catalog-wrapper{
+    position:relative;
+    z-index:3;
+    padding:0 clamp(1rem,3.5vw,3.5rem);
+    display:flex;
+    flex-direction:column;
+    gap:2.2rem;
+    margin-top:-1.2rem;
+  }
+  .catalog-row{
+    display:flex;
+    flex-direction:column;
+    gap:.85rem;
+  }
+  .row-header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .row-title{
+    font-size:clamp(1.12rem,1.9vw,1.42rem);
+    font-weight:800;
+    letter-spacing:-.01em;
+    color:#f5f5f7;
+  }
+  .row-controls{
+    display:flex;
+    gap:.45rem;
+  }
+  .row-arrow{
+    width:32px;height:32px;border-radius:50%;
+    background:rgba(255,255,255,.1);
+    border:1px solid rgba(255,255,255,.16);
+    display:inline-flex;align-items:center;justify-content:center;
+    transition:background .15s,transform .15s;
+  }
+  .row-arrow:hover{background:rgba(255,255,255,.22);transform:scale(1.06)}
+  .row-arrow svg{width:16px;height:16px}
+
+  /* Desktop & Tablet: 5 columns fitted horizontally with smooth scroll animation */
+  .tiles-grid{
+    display:grid;
+    grid-auto-flow:column;
+    grid-auto-columns:calc((100% - 3.6rem) / 5);
+    gap:.9rem;
+    overflow-x:auto;
+    scroll-behavior:smooth;
+    scroll-snap-type:x mandatory;
+    padding:.35rem 0 .75rem;
+    scrollbar-width:none;
+  }
+  .tiles-grid::-webkit-scrollbar{display:none}
+
+  /* Horizontal 16:9 Tile */
+  .tile{
+    position:relative;
+    aspect-ratio:16 / 9;
+    border-radius:6px;
+    overflow:hidden;
+    background:#14141c;
+    border:1px solid rgba(255,255,255,.1);
     scroll-snap-align:start;
-    transition:transform .35s var(--ease),box-shadow .35s var(--ease);
+    text-align:left;
+    opacity:0;
+    transform:translateY(22px) scale(.97);
+    transition:
+      opacity .55s var(--ease),
+      transform .42s var(--ease),
+      box-shadow .35s var(--ease),
+      border-color .25s ease;
   }
-  .card:hover{transform:scale(1.05);box-shadow:0 18px 44px rgba(0,0,0,.85);z-index:4}
-  .card img.card-img{width:100%;height:100%;object-fit:cover;display:block}
-  .card .card-overlay{
-    position:absolute;inset:0;
-    background:linear-gradient(0deg,rgba(0,0,0,.85) 0%,rgba(0,0,0,.1) 45%,transparent 70%);
-    display:flex;flex-direction:column;justify-content:flex-end;
-    padding:.8rem 1rem;gap:.2rem;
+  .tile.in-view{
+    opacity:1;
+    transform:translateY(0) scale(1);
   }
-  .card .card-title{font-size:.95rem;font-weight:800;letter-spacing:.01em}
-  .card .card-sub{font-size:.75rem;color:rgba(255,255,255,.72)}
-  .card .card-badge{
-    position:absolute;top:.6rem;left:.6rem;z-index:2;
-    font-size:.62rem;font-weight:800;letter-spacing:.1em;
-    background:var(--red);padding:.25rem .45rem;border-radius:3px;
-    text-transform:uppercase;
+  .tile.in-view:hover{
+    transform:translateY(-4px) scale(1.045);
+    box-shadow:0 16px 38px rgba(0,0,0,.85);
+    border-color:rgba(255,255,255,.36);
+    z-index:6;
+  }
+  .tile img.tile-cover{
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    object-position:center 22%;
+    transition:transform .5s var(--ease);
+  }
+  .tile:hover img.tile-cover{
+    transform:scale(1.06);
+  }
+  .tile-shade{
+    position:absolute;
+    inset:0;
+    background:linear-gradient(0deg, rgba(0,0,0,.92) 0%, rgba(0,0,0,.38) 48%, rgba(0,0,0,.08) 100%);
+    display:flex;
+    flex-direction:column;
+    justify-content:flex-end;
+    padding:.75rem .85rem;
+  }
+  .tile-imdb{
+    position:absolute;
+    top:.52rem;
+    right:.52rem;
+    background:rgba(10,10,14,.85);
+    border:1px solid rgba(245,197,24,.55);
+    color:#f5c518;
+    font-size:.7rem;
+    font-weight:800;
+    padding:.16rem .42rem;
+    border-radius:4px;
+    backdrop-filter:blur(4px);
+  }
+  .tile-name{
+    font-size:.94rem;
+    font-weight:800;
+    line-height:1.2;
+    color:#fff;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .tile-sub{
+    margin-top:.22rem;
+    font-size:.74rem;
+    color:rgba(255,255,255,.74);
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
   }
 
-  /* ============ DETAIL PAGE ============ */
+  /* Medium screens: 3 columns */
+  @media (max-width:1180px){
+    .tiles-grid{
+      grid-auto-columns:calc((100% - 1.8rem) / 3);
+    }
+  }
+  /* Mobile view: strictly single tile column */
+  @media (max-width:680px){
+    .form-grid{grid-template-columns:1fr}
+    .row-controls{display:none}
+    .tiles-grid{
+      grid-auto-flow:row;
+      grid-template-columns:1fr;
+      grid-auto-columns:unset;
+      overflow-x:visible;
+      gap:1rem;
+    }
+    .tile{
+      aspect-ratio:16 / 9;
+    }
+    .billboard{min-height:68vh}
+    .billboard-content{padding:6.5rem 1.25rem 2.4rem}
+  }
+
+  /* DETAIL MODAL / PAGE */
   .detail-page{
-    position:fixed;inset:0;z-index:200;overflow-y:auto;
-    background:#050507;opacity:0;visibility:hidden;
-    transition:opacity .4s,visibility .4s;
+    position:fixed;inset:0;z-index:220;overflow-y:auto;
+    background:rgba(7,7,10,.96);
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+    opacity:0;visibility:hidden;
+    transition:opacity .32s,visibility .32s;
   }
   .detail-page.show{opacity:1;visibility:visible}
+  .detail-back-btn{
+    position:fixed;top:1.1rem;left:1.1rem;z-index:10;
+    display:inline-flex;align-items:center;gap:.4rem;
+    background:rgba(20,20,26,.88);color:#fff;
+    border:1px solid rgba(255,255,255,.24);border-radius:999px;
+    padding:.52rem 1.05rem;font-size:.86rem;font-weight:600;
+  }
+  .detail-back-btn:hover{background:rgba(50,50,60,.95)}
+  .detail-back-btn svg{width:16px;height:16px}
 
   .detail-hero{
-    position:relative;min-height:70vh;display:flex;align-items:flex-end;
-    overflow:hidden;
+    position:relative;min-height:64vh;display:flex;align-items:flex-end;overflow:hidden;
   }
-  .detail-hero .db{position:absolute;inset:0;background-size:cover;
-    background-position:center 30%;background-color:#0a0204;}
+  .detail-hero .db{
+    position:absolute;inset:0;background-size:cover;background-position:center 24%;
+  }
   .detail-hero::before{
     content:"";position:absolute;inset:0;
     background:
-      linear-gradient(90deg,rgba(0,0,0,.85) 0%,rgba(0,0,0,.3) 55%,transparent 75%),
-      linear-gradient(0deg,#050507 2%,rgba(0,0,0,.55) 45%,transparent 75%);
+      linear-gradient(90deg,rgba(7,7,10,.95) 0%,rgba(7,7,10,.45) 55%,transparent 85%),
+      linear-gradient(0deg,#07070a 3%,rgba(7,7,10,.55) 45%,transparent 80%);
   }
-  .detail-hero .dh-content{position:relative;z-index:2;max-width:720px;
-    padding:8rem clamp(1.25rem,5vw,5rem) 3rem}
-  .detail-hero .dh-title{font-size:clamp(2rem,5.5vw,3.8rem);font-weight:900;
-    letter-spacing:-.02em;line-height:1;text-shadow:0 4px 22px rgba(0,0,0,.6)}
-  .detail-hero .dh-meta{margin-top:.8rem;color:rgba(255,255,255,.82);
-    font-size:clamp(.85rem,1.5vw,.98rem)}
-  .detail-hero .dh-actions{margin-top:1.5rem;display:flex;gap:.75rem;flex-wrap:wrap}
+  .detail-hero .dh-content{
+    position:relative;z-index:2;max-width:760px;
+    padding:7.5rem clamp(1.25rem,5vw,5rem) 2.5rem;
+  }
+  .dh-title{font-size:clamp(2rem,5vw,3.6rem);font-weight:900;line-height:1.04}
+  .dh-meta{
+    margin-top:.8rem;display:flex;flex-wrap:wrap;align-items:center;gap:.65rem;
+    color:rgba(255,255,255,.85);font-size:.95rem;
+  }
+  .dh-actions{margin-top:1.4rem;display:flex;gap:.75rem;flex-wrap:wrap}
 
   .detail-body{
     padding:0 clamp(1.25rem,5vw,5rem) 4rem;
     max-width:1200px;margin:0 auto;
-    display:grid;grid-template-columns:minmax(0,1fr) 320px;
+    display:grid;grid-template-columns:minmax(0,1fr) 310px;
     gap:2.5rem;
   }
-  .detail-body h3{font-size:1rem;font-weight:800;letter-spacing:.1em;
-    text-transform:uppercase;color:rgba(255,255,255,.55);margin-bottom:.8rem}
-  .detail-body .synopsis{font-size:1rem;line-height:1.65;color:rgba(255,255,255,.9);
-    margin-bottom:2rem}
-
-  .info-block{margin-bottom:2rem}
-  .info-list{display:flex;flex-wrap:wrap;gap:.5rem .85rem}
+  @media (max-width:860px){.detail-body{grid-template-columns:1fr;gap:1.5rem}}
+  .detail-body h3{
+    font-size:.82rem;font-weight:800;letter-spacing:.12em;
+    text-transform:uppercase;color:rgba(255,255,255,.55);margin-bottom:.75rem;
+  }
+  .detail-body .synopsis{
+    font-size:1rem;line-height:1.65;color:rgba(255,255,255,.92);margin-bottom:2rem;
+  }
+  .info-block{margin-bottom:1.85rem}
+  .info-list{display:flex;flex-wrap:wrap;gap:.55rem .75rem}
   .info-pill{
-    font-size:.82rem;background:rgba(255,255,255,.08);
-    border:1px solid rgba(255,255,255,.12);
-    padding:.4rem .75rem;border-radius:999px;color:rgba(255,255,255,.85);
+    font-size:.83rem;background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.14);
+    padding:.42rem .8rem;border-radius:999px;color:rgba(255,255,255,.9);
   }
-
-  .cast-row{display:flex;gap:1rem;overflow-x:auto;padding-bottom:.5rem;
-    scrollbar-width:none}
-  .cast-row::-webkit-scrollbar{display:none}
-  .cast-card{flex:0 0 100px;text-align:center}
-  .cast-card .avatar{
-    width:80px;height:80px;border-radius:50%;
-    margin:0 auto .55rem;
-    background-size:cover;background-position:center;
-    background-color:#2a1015;
-    border:2px solid rgba(255,255,255,.1);
+  .cast-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(175px,1fr));
+    gap:.8rem;
   }
-  .cast-card .cname{font-size:.75rem;font-weight:700;color:#fff}
-  .cast-card .crole{font-size:.68rem;color:rgba(255,255,255,.55)}
-
-  .detail-back-btn{
-    position:fixed;top:1rem;left:1rem;z-index:5;
-    display:inline-flex;align-items:center;gap:.4rem;
-    background:rgba(20,20,22,.8);color:#fff;
-    border:1px solid rgba(255,255,255,.25);border-radius:999px;
-    padding:.5rem 1rem;font-size:.85rem;font-weight:600;
-    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
-    transition:background .15s,border-color .15s;
+  .cast-item{
+    display:flex;align-items:center;gap:.72rem;
+    background:rgba(255,255,255,.06);
+    border:1px solid rgba(255,255,255,.1);
+    border-radius:8px;
+    padding:.6rem .75rem;
   }
-  .detail-back-btn:hover{background:rgba(60,60,65,.95);border-color:rgba(255,255,255,.5)}
-  .detail-back-btn svg{width:16px;height:16px}
+  .cast-initials{
+    width:40px;height:40px;border-radius:50%;flex-shrink:0;
+    background:linear-gradient(135deg,#2a121b,#141422);
+    border:1px solid rgba(255,255,255,.16);
+    display:flex;align-items:center;justify-content:center;
+    font-size:.82rem;font-weight:800;color:#fff;
+  }
+  .cast-name{font-size:.84rem;font-weight:700;color:#fff}
+  .cast-role{font-size:.74rem;color:rgba(255,255,255,.62);margin-top:.12rem}
 
-  /* ============================================================
-     MUX PLAYER MODAL — with Dolby Audio badge overlay
-     ============================================================ */
+  /* MUX PLAYER MODAL */
   .mux-modal{
     position:fixed;inset:0;z-index:500;background:#000;
     display:none;align-items:center;justify-content:center;
   }
   .mux-modal.show{display:flex}
-  .mux-modal iframe{
-    width:100%;height:100%;border:0;display:block;background:#000;
-  }
+  .mux-modal iframe{width:100%;height:100%;border:0;display:block;background:#000}
   .mux-close{
     position:absolute;top:1rem;right:1rem;z-index:6;
     width:44px;height:44px;border-radius:50%;
-    background:rgba(20,20,22,.85);
-    border:1px solid rgba(255,255,255,.25);
+    background:rgba(20,20,24,.88);
+    border:1px solid rgba(255,255,255,.28);
     color:#fff;
     display:flex;align-items:center;justify-content:center;
-    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
-    transition:background .15s,transform .15s;
   }
-  .mux-close:hover{background:rgba(60,60,65,.95);transform:scale(1.06)}
+  .mux-close:hover{background:rgba(60,60,68,.95)}
   .mux-close svg{width:20px;height:20px}
 
-  /* Player badges: Dolby Audio — bottom-right */
   .player-badges{
-    position:absolute;
-    right:1.2rem;
-    bottom:4rem;
-    z-index:5;
-    display:flex;
-    align-items:center;
-    pointer-events:none;
-    opacity:0;
-    transform:translateY(10px);
+    position:absolute;right:1.2rem;bottom:4rem;z-index:5;
+    display:flex;align-items:center;pointer-events:none;
+    opacity:0;transform:translateY(10px);
     transition:opacity .5s ease,transform .5s ease;
   }
-  .player-badges.show{
-    opacity:1;
-    transform:translateY(0);
-  }
+  .player-badges.show{opacity:1;transform:translateY(0)}
   .player-badges .dolby-badge{
-    height:32px;
-    width:auto;
-    object-fit:contain;
+    height:32px;width:auto;object-fit:contain;
     filter:drop-shadow(0 2px 10px rgba(0,0,0,.8));
-  }
-
-  @media (max-width:860px){
-    .detail-body{grid-template-columns:1fr;gap:1.5rem}
-    .card{width:clamp(220px,55vw,300px)}
-    .billboard-content{padding:6rem 1.25rem 3rem}
-    .row-section{margin-top:-2rem}
-    .player-badges{right:.8rem;bottom:3.5rem}
-    .player-badges .dolby-badge{height:26px}
   }
 </style>
 </head>
 <body>
 
-<!-- ============ GET STARTED ============ -->
-<div class="getstarted" id="getstarted">
-  <header class="gs-header">
-    <div class="logo">
-      <img class="main" src="https://files.catbox.moe/4u5ypw.png" alt="KCNXFLIX">
-      <img class="text" src="https://files.catbox.moe/u2loov.png" alt="KCNXFLIX">
+<!-- RGB FLOW ANIMATED BACKGROUND -->
+<div class="rgb-flow-stage" aria-hidden="true">
+  <canvas id="rgbFlowCanvas"></canvas>
+  <div class="rgb-flow-vignette"></div>
+</div>
+
+<!-- TOP NAVIGATION -->
+<header class="topbar" id="topbar">
+  <div class="logo">
+    <img class="main" src="https://files.catbox.moe/4u5ypw.png" alt="KCNXFLIX">
+    <img class="text" src="https://files.catbox.moe/u2loov.png" alt="KCNXFLIX">
+  </div>
+  <div class="topbar-right">
+    <div class="user-pill" id="userPill" style="display:none">
+      <span class="user-avatar-dot" id="userInitial">K</span>
+      <span id="userDisplayName">Member</span>
+      <!-- Verified Blue Checkmark -->
+      <svg class="verified-tick" viewBox="0 0 24 24" aria-label="Verified">
+        <path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/>
+        <path fill="#ffffff" d="M10.54 16.2L6.8 12.46l1.41-1.42 2.33 2.33 5.25-5.25 1.42 1.41-6.67 6.67z"/>
+      </svg>
     </div>
+
     <div class="lang-wrap">
+      <svg class="gt-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#4285F4" d="M12.87 15.07l-2.54-2.51.03-.03A17.52 17.52 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04z"/>
+        <path fill="#34A853" d="M18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"/>
+      </svg>
       <select class="lang-select" data-lang-select aria-label="Language">
         <option value="en" selected>English</option>
         <option value="hi">हिन्दी</option>
       </select>
     </div>
-  </header>
 
-  <section class="gs-hero">
-    <div class="bg"></div>
-    <div class="content">
-      <img src="https://files.catbox.moe/4u5ypw.png" alt="KCNXFLIX">
-      <h1 data-i18n="heroHeadline">Unlimited movies, shows, and more</h1>
-      <button class="btn-primary" id="getStartedBtn" type="button">
-        <span data-i18n="btnLabel">[ Get Started as Anonymous ]</span>
-        <svg viewBox="0 0 24 24" fill="none"><path fill="currentColor" fill-rule="evenodd" d="m15.586 12-7.293 7.293 1.414 1.414 8-8a1 1 0 0 0 0-1.414l-8-8-1.414 1.414z" clip-rule="evenodd"/></svg>
-      </button>
+    <button class="sign-out-btn" id="signOutBtn" style="display:none" data-i18n="signOut">Sign Out</button>
+  </div>
+</header>
+
+<!-- FULL PROFILE FORM GATE -->
+<main class="gate-screen" id="gateScreen">
+  <section class="profile-card">
+    <div class="profile-head">
+      <h1 data-i18n="formTitle">Create Your Profile</h1>
+      <svg class="verified-tick" style="width:22px;height:22px" viewBox="0 0 24 24" aria-label="Verified Badge">
+        <path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/>
+        <path fill="#ffffff" d="M10.54 16.2L6.8 12.46l1.41-1.42 2.33 2.33 5.25-5.25 1.42 1.41-6.67 6.67z"/>
+      </svg>
     </div>
-  </section>
-</div>
+    <p class="profile-sub" data-i18n="formSub">Complete your viewer details to activate your verified blue tick and enter KCNXFLIX.</p>
 
-<!-- ============ INTRO ============ -->
+    <form id="profileForm" autocomplete="on">
+      <div class="form-grid">
+        <div class="form-field full">
+          <label for="profName" data-i18n="lblName">Full Name</label>
+          <input id="profName" name="fullName" type="text" required placeholder="Enter your full name">
+        </div>
+
+        <div class="form-field">
+          <label for="profHandle" data-i18n="lblHandle">Username</label>
+          <input id="profHandle" name="username" type="text" required placeholder="@username">
+        </div>
+
+        <div class="form-field">
+          <label for="profAge" data-i18n="lblAge">Age</label>
+          <input id="profAge" name="age" type="number" min="10" max="110" required placeholder="18">
+        </div>
+
+        <div class="form-field full">
+          <label for="profEmail" data-i18n="lblEmail">Email Address</label>
+          <input id="profEmail" name="email" type="email" required placeholder="you@example.com">
+        </div>
+
+        <div class="form-field">
+          <label for="profRegion" data-i18n="lblRegion">State / Region</label>
+          <input id="profRegion" name="region" type="text" required placeholder="Assam, India">
+        </div>
+
+        <div class="form-field">
+          <label for="profGenre" data-i18n="lblGenre">Favorite Genre</label>
+          <select id="profGenre" name="genre">
+            <option value="Action & Thriller">Action &amp; Thriller</option>
+            <option value="Drama & Biography">Drama &amp; Biography</option>
+            <option value="Sci-Fi & Adventure">Sci-Fi &amp; Adventure</option>
+            <option value="Mythological & Devotional">Mythological &amp; Devotional</option>
+          </select>
+        </div>
+      </div>
+
+      <button class="btn-continue" id="continueBtn" type="submit">
+        <span data-i18n="btnContinue">Continue</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path fill="currentColor" d="m15.586 12-7.293 7.293 1.414 1.414 8-8a1 1 0 0 0 0-1.414l-8-8-1.414 1.414z"/></svg>
+      </button>
+      <div class="form-status" id="formStatus"></div>
+    </form>
+  </section>
+</main>
+
+<!-- INTRO VIDEO -->
 <div class="intro" id="intro" aria-hidden="true">
   <video id="introVideo" playsinline muted preload="auto" src="https://files.catbox.moe/hqjf7f.mp4"></video>
 </div>
 
-<!-- ============ APP ============ -->
+<!-- MAIN STREAMING APP -->
 <div class="app" id="app">
-  <div class="topbar" id="topbar">
-    <div class="logo">
-      <img class="main" src="https://files.catbox.moe/4u5ypw.png" alt="KCNXFLIX">
-      <img class="text" src="https://files.catbox.moe/u2loov.png" alt="KCNXFLIX">
-    </div>
-    <div class="topbar-right">
-      <button class="sign-out-btn" id="signOutBtn">Sign Out</button>
-      <div class="lang-wrap">
-        <select class="lang-select" data-lang-select aria-label="Language">
-          <option value="en" selected>English</option>
-          <option value="hi">हिन्दी</option>
-        </select>
-      </div>
-    </div>
-  </div>
-
   <section class="billboard">
     <div class="billboard-backdrop" id="billboardBackdrop"></div>
     <div class="billboard-content">
-      <div class="eyebrow" data-i18n="featured">Featured</div>
       <h1 class="billboard-title" id="billboardTitle"></h1>
       <div class="billboard-meta" id="billboardMeta"></div>
       <p class="billboard-synopsis" id="billboardSynopsis"></p>
@@ -447,19 +764,12 @@ window.kcnxSignOut = () => signOut(auth);
     </div>
   </section>
 
-  <section class="row-section">
-    <h2 class="row-title" data-i18n="popularNow">Popular on KCNXFLIX</h2>
-    <div class="row-track" id="rowPopular"></div>
-  </section>
+  <!-- 5 ROWS x 5 COLUMNS ON DESKTOP, SINGLE COLUMN ON MOBILE -->
+  <div class="catalog-wrapper" id="catalogWrapper"></div>
 
-  <section class="row-section" style="margin-top:.5rem">
-    <h2 class="row-title" data-i18n="trendingNow">Trending Now</h2>
-    <div class="row-track" id="rowTrending"></div>
-  </section>
-
-  <!-- Detail page -->
+  <!-- DETAIL OVERLAY -->
   <div class="detail-page" id="detailPage" aria-hidden="true">
-    <button class="detail-back-btn" id="detailBackBtn">
+    <button class="detail-back-btn" id="detailBackBtn" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
       <span data-i18n="back">Back</span>
     </button>
@@ -470,7 +780,7 @@ window.kcnxSignOut = () => signOut(auth);
         <h1 class="dh-title" id="detailTitle"></h1>
         <div class="dh-meta" id="detailMeta"></div>
         <div class="dh-actions">
-          <button class="btn-play" id="detailPlay">
+          <button class="btn-play" id="detailPlay" type="button">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
             <span data-i18n="play">Play</span>
           </button>
@@ -480,7 +790,7 @@ window.kcnxSignOut = () => signOut(auth);
 
     <div class="detail-body">
       <div>
-        <h3 data-i18n="synopsisLabel">Synopsis</h3>
+        <h3 data-i18n="synopsisLabel">Storyline</h3>
         <p class="synopsis" id="detailSynopsis"></p>
 
         <div class="info-block">
@@ -490,12 +800,12 @@ window.kcnxSignOut = () => signOut(auth);
 
         <div class="info-block">
           <h3 data-i18n="castLabel">Cast</h3>
-          <div class="cast-row" id="detailCast"></div>
+          <div class="cast-grid" id="detailCast"></div>
         </div>
       </div>
       <aside>
         <div class="info-block">
-          <h3 data-i18n="detailsLabel">Details</h3>
+          <h3 data-i18n="detailsLabel">Specifications</h3>
           <div class="info-list" id="detailDetails"></div>
         </div>
       </aside>
@@ -503,9 +813,9 @@ window.kcnxSignOut = () => signOut(auth);
   </div>
 </div>
 
-<!-- ============ MUX PLAYER MODAL ============ -->
+<!-- MUX PLAYER MODAL -->
 <div class="mux-modal" id="muxModal" aria-hidden="true">
-  <button class="mux-close" id="muxClose" aria-label="Close player">
+  <button class="mux-close" id="muxClose" type="button" aria-label="Close player">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
   </button>
 
@@ -514,13 +824,10 @@ window.kcnxSignOut = () => signOut(auth);
     src=""
     allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen;"
     allowfullscreen
-    title="Movie player"></iframe>
+    title="Video player"></iframe>
 
-  <!-- Dolby Audio badge only -->
   <div class="player-badges" id="playerBadges" aria-hidden="true">
-    <img class="dolby-badge"
-         src="https://files.catbox.moe/qf1k7o.webp"
-         alt="Dolby Audio">
+    <img class="dolby-badge" src="https://files.catbox.moe/qf1k7o.webp" alt="Dolby Audio">
   </div>
 </div>
 
@@ -529,36 +836,231 @@ window.kcnxSignOut = () => signOut(auth);
   "use strict";
 
   /* ============================================================
-     I18N
+     RGB FLOW CANVAS (Diagonal RGB light rays + flowing spectrum waves & particles)
+     ============================================================ */
+  (function initRgbFlow(){
+    var canvas = document.getElementById("rgbFlowCanvas");
+    var ctx = canvas.getContext("2d");
+    var w = 0, h = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    function resize(){
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener("resize", resize, { passive: true });
+
+    var beams = [
+      { offset: 0.12, width: 42, hue: 280, sat: 90, light: 54, speed: 0.25, phase: 0.0 },
+      { offset: 0.22, width: 68, hue: 210, sat: 96, light: 56, speed: 0.32, phase: 1.1 },
+      { offset: 0.31, width: 52, hue: 192, sat: 98, light: 55, speed: 0.28, phase: 2.0 },
+      { offset: 0.42, width: 74, hue: 332, sat: 95, light: 56, speed: 0.35, phase: 3.1 },
+      { offset: 0.52, width: 64, hue: 24,  sat: 98, light: 56, speed: 0.30, phase: 4.0 },
+      { offset: 0.61, width: 82, hue: 42,  sat: 100,light: 58, speed: 0.36, phase: 4.8 },
+      { offset: 0.72, width: 58, hue: 346, sat: 94, light: 54, speed: 0.27, phase: 5.5 },
+      { offset: 0.82, width: 46, hue: 262, sat: 88, light: 50, speed: 0.22, phase: 6.1 }
+    ];
+
+    var particles = [];
+    for (var i = 0; i < 95; i++){
+      particles.push({
+        t: Math.random(),
+        spread: (Math.random() - 0.5) * 260,
+        size: 1.1 + Math.random() * 2.1,
+        speed: 0.0007 + Math.random() * 0.0014,
+        hue: (i * 37) % 360,
+        alpha: 0.35 + Math.random() * 0.65
+      });
+    }
+
+    function draw(now){
+      var t = now * 0.001;
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = "#040407";
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.globalCompositeOperation = "lighter";
+
+      /* Diagonal parallel RGB light streaks (Image 1 aesthetic) */
+      ctx.save();
+      ctx.translate(w * 0.55, h * 0.52);
+      ctx.rotate(-Math.PI / 4);
+      var span = Math.max(w, h) * 1.65;
+
+      for (var i = 0; i < beams.length; i++){
+        var b = beams[i];
+        var sway = Math.sin(t * b.speed + b.phase) * 34;
+        var pos = (b.offset - 0.35) * span * 0.72 + sway;
+        var pulse = 0.24 + 0.14 * Math.sin(t * 0.9 + b.phase);
+        var grad = ctx.createLinearGradient(pos - b.width, 0, pos + b.width, 0);
+        grad.addColorStop(0, "hsla(" + b.hue + "," + b.sat + "%," + b.light + "%,0)");
+        grad.addColorStop(0.5, "hsla(" + ((b.hue + t * 14) % 360) + "," + b.sat + "%," + b.light + "%," + pulse + ")");
+        grad.addColorStop(1, "hsla(" + b.hue + "," + b.sat + "%," + b.light + "%,0)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(pos - b.width, -span, b.width * 2, span * 2);
+      }
+      ctx.restore();
+
+      /* Flowing curved RGB ribbon waves & luminous particles (Image 2 aesthetic) */
+      for (var r = 0; r < 2; r++){
+        ctx.beginPath();
+        var yBase = r === 0 ? h * 0.22 : h * 0.76;
+        for (var x = -40; x <= w + 40; x += 28){
+          var nx = x / Math.max(w, 1);
+          var wave = Math.sin(nx * 4.2 + t * 0.8 + r * 2.1) * (h * 0.14)
+                   + Math.cos(nx * 2.4 - t * 0.5) * (h * 0.08);
+          var y = yBase + (nx - 0.5) * (h * 0.36) + wave;
+          if (x === -40) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        var waveGrad = ctx.createLinearGradient(0, 0, w, h);
+        waveGrad.addColorStop(0, "rgba(0, 195, 255, 0.24)");
+        waveGrad.addColorStop(0.35, "rgba(215, 38, 255, 0.28)");
+        waveGrad.addColorStop(0.7, "rgba(255, 115, 20, 0.26)");
+        waveGrad.addColorStop(1, "rgba(255, 214, 10, 0.22)");
+        ctx.strokeStyle = waveGrad;
+        ctx.lineWidth = r === 0 ? 18 : 14;
+        ctx.stroke();
+      }
+
+      for (var p = 0; p < particles.length; p++){
+        var pt = particles[p];
+        pt.t += pt.speed;
+        if (pt.t > 1) pt.t -= 1;
+        var px = pt.t * (w + 120) - 60;
+        var nx2 = px / Math.max(w, 1);
+        var waveY = h * 0.48 + (nx2 - 0.5) * (h * 0.42)
+                  + Math.sin(nx2 * 4.2 + t * 0.8) * (h * 0.15)
+                  + pt.spread * Math.sin(pt.t * Math.PI);
+        var hue = (pt.hue + t * 28) % 360;
+        ctx.fillStyle = "hsla(" + hue + ", 96%, 64%, " + (pt.alpha * 0.72) + ")";
+        ctx.beginPath();
+        ctx.arc(px, waveY, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  })();
+
+  /* ============================================================
+     INDEXEDDB STORAGE LAYER (Local Movie Cache + User Profile)
+     ============================================================ */
+  var KcnxIDB = (function(){
+    var DB_NAME = "kcnxflix_local_store";
+    var DB_VER = 1;
+
+    function open(){
+      return new Promise(function(resolve, reject){
+        var req = indexedDB.open(DB_NAME, DB_VER);
+        req.onupgradeneeded = function(e){
+          var db = e.target.result;
+          if (!db.objectStoreNames.contains("profile")){
+            db.createObjectStore("profile", { keyPath: "id" });
+          }
+          if (!db.objectStoreNames.contains("movies")){
+            db.createObjectStore("movies", { keyPath: "id" });
+          }
+          if (!db.objectStoreNames.contains("history")){
+            db.createObjectStore("history", { keyPath: "movieId" });
+          }
+        };
+        req.onsuccess = function(){ resolve(req.result); };
+        req.onerror = function(){ reject(req.error); };
+      });
+    }
+
+    function put(storeName, value){
+      return open().then(function(db){
+        return new Promise(function(resolve, reject){
+          var tx = db.transaction(storeName, "readwrite");
+          tx.objectStore(storeName).put(value);
+          tx.oncomplete = function(){ resolve(true); };
+          tx.onerror = function(){ reject(tx.error); };
+        });
+      }).catch(function(){ return false; });
+    }
+
+    function get(storeName, key){
+      return open().then(function(db){
+        return new Promise(function(resolve, reject){
+          var tx = db.transaction(storeName, "readonly");
+          var req = tx.objectStore(storeName).get(key);
+          req.onsuccess = function(){ resolve(req.result || null); };
+          req.onerror = function(){ reject(req.error); };
+        });
+      }).catch(function(){ return null; });
+    }
+
+    function clear(storeName){
+      return open().then(function(db){
+        return new Promise(function(resolve){
+          var tx = db.transaction(storeName, "readwrite");
+          tx.objectStore(storeName).clear();
+          tx.oncomplete = function(){ resolve(true); };
+          tx.onerror = function(){ resolve(false); };
+        });
+      }).catch(function(){ return false; });
+    }
+
+    return { put: put, get: get, clear: clear };
+  })();
+
+  /* ============================================================
+     I18N (EN / HI)
      ============================================================ */
   var I18N = {
     en: {
-      heroHeadline: "Unlimited movies, shows, and more",
-      btnLabel: "[ Get Started as Anonymous ]",
-      featured: "Featured",
+      formTitle: "Create Your Profile",
+      formSub: "Complete your viewer details to activate your verified blue tick and enter KCNXFLIX.",
+      lblName: "Full Name",
+      lblHandle: "Username",
+      lblAge: "Age",
+      lblEmail: "Email Address",
+      lblRegion: "State / Region",
+      lblGenre: "Favorite Genre",
+      btnContinue: "Continue",
+      signOut: "Sign Out",
       play: "Play",
       moreInfo: "More Info",
       back: "Back",
-      popularNow: "Popular on KCNXFLIX",
-      trendingNow: "Trending Now",
-      synopsisLabel: "Synopsis",
+      synopsisLabel: "Storyline",
       directorLabel: "Director",
       castLabel: "Cast",
-      detailsLabel: "Details"
+      detailsLabel: "Specifications",
+      row1: "Blockbuster Action",
+      row2: "Critically Acclaimed Drama",
+      row3: "Supernatural & Sci-Fi",
+      row4: "Indian Cinema Hits",
+      row5: "Top Rated on IMDb"
     },
     hi: {
-      heroHeadline: "असीमित फिल्में, शोज़ और बहुत कुछ",
-      btnLabel: "[ अनाम के रूप में शुरू करें ]",
-      featured: "विशेष प्रस्तुति",
+      formTitle: "अपनी प्रोफ़ाइल बनाएँ",
+      formSub: "अपना सत्यापित ब्लू टिक सक्रिय करने और KCNXFLIX में प्रवेश करने के लिए विवरण भरें।",
+      lblName: "पूरा नाम",
+      lblHandle: "यूज़रनेम",
+      lblAge: "आयु",
+      lblEmail: "ईमेल पता",
+      lblRegion: "राज्य / क्षेत्र",
+      lblGenre: "पसंदीदा श्रेणी",
+      btnContinue: "आगे बढ़ें",
+      signOut: "साइन आउट",
       play: "चलाएँ",
       moreInfo: "अधिक जानकारी",
       back: "वापस",
-      popularNow: "KCNXFLIX पर लोकप्रिय",
-      trendingNow: "अभी ट्रेंडिंग",
       synopsisLabel: "कहानी",
       directorLabel: "निर्देशक",
       castLabel: "कलाकार",
-      detailsLabel: "विवरण"
+      detailsLabel: "विवरण",
+      row1: "ब्लॉकबस्टर एक्शन",
+      row2: "चर्चित ड्रामा फिल्में",
+      row3: "रहस्य और साइ-फाई",
+      row4: "भारतीय सिनेमा हिट्स",
+      row5: "IMDb शीर्ष रेटेड"
     }
   };
 
@@ -572,366 +1074,536 @@ window.kcnxSignOut = () => signOut(auth);
     });
     document.querySelectorAll("[data-lang-select]").forEach(function(s){ s.value = lang; });
     document.documentElement.lang = lang;
-    refreshDynamicText();
+    refreshBillboardText();
+    renderCatalog();
+    if (currentDetailMovie) populateDetail(currentDetailMovie);
   }
   document.querySelectorAll("[data-lang-select]").forEach(function(s){
     s.addEventListener("change", function(){ setLang(this.value); });
   });
 
   /* ============================================================
-     MUX THUMBNAILS
+     MOVIES CATALOG WITH IMDb COVERS, RATINGS & VERIFIED CAST
      ============================================================ */
-  function muxThumb(playbackId, opts){
-    opts = opts || {};
-    var w = opts.width || 1280;
-    var t = opts.time || 5;
-    return "https://image.mux.com/" + playbackId +
-      "/thumbnail.jpg?width=" + w + "&time=" + t + "&fit_mode=preserve";
+  function muxBackdrop(playbackId){
+    return "https://image.mux.com/" + playbackId + "/thumbnail.jpg?width=1920&time=9&fit_mode=preserve";
   }
 
-  /* ============================================================
-     MOVIES (8 total)
-     ============================================================ */
   var MOVIES = [
     {
-      id: "movie1",
+      id: "ranabaali",
+      imdbId: "tt32324552",
+      imdbRating: "8.1",
       playbackId: "GQNt43pXVCZwfoDKWfskoZO49uiaXGmUMzUwJ2qfZLc",
+      imdbCover: "https://m.media-amazon.com/images/M/MV5BZjEwYjU2YzMtZTNkZC00NWU1LTljNGMtNjVkZTFkNTQzODczXkEyXkFqcGdeQXVyNjkwOTg4MTA@._V1_FMjpg_UX1000_.jpg",
       title: { en: "Ranabaali", hi: "रणबाली" },
-      meta: { en: "2024 · U/A 16+ · 2h 12m · Action", hi: "2024 · U/A 16+ · 2घं 12मि · एक्शन" },
+      year: "2026",
+      cert: "U/A 16+",
+      runtime: { en: "2h 58m", hi: "2घं 58मि" },
+      genre: { en: "Period Action Drama", hi: "ऐतिहासिक एक्शन ड्रामा" },
       synopsis: {
-        en: "A fearless warrior rises against a ruthless empire, carving his name through blood, betrayal and fire.",
-        hi: "एक निडर योद्धा क्रूर साम्राज्य के विरुद्ध खड़ा होता है, खून, विश्वासघात और आग के बीच अपना नाम गढ़ता है।"
+        en: "Set in 1870s Rayalaseema during colonial rule, a fierce warrior rises against a ruthless British commissioner to defend his people and homeland.",
+        hi: "1870 के दशक के रायलसीमा में ब्रिटिश शासन के विरुद्ध एक निडर योद्धा अपनी धरती और लोगों की रक्षा के लिए खड़ा होता है।"
       },
-      director: ["A. Sharma"],
+      director: ["Rahul Sankrityan"],
       cast: [
-        { n: "Vikram Rathore", r: "Ranabaali" },
-        { n: "Ananya Iyer", r: "Meera" },
-        { n: "Rohit Verma", r: "General Karan" }
+        { n: "Vijay Deverakonda", r: "Singanamala Bobbili Ranabaali" },
+        { n: "Rashmika Mandanna", r: "Jayamma" },
+        { n: "Arnold Vosloo", r: "Sir Theodore Hector" },
+        { n: "Lal", r: "Bhadra Mallanna Swamy" },
+        { n: "Easwari Rao", r: "Ranabaali's Mother" },
+        { n: "Luke McGibney", r: "Robert Multhus" }
       ],
-      details: ["4K HDR", "Dolby Atmos", "Hindi · English"],
-      badge: "New"
+      details: ["IMDb tt32324552", "4K UHD", "Dolby Atmos", "Telugu", "Hindi"]
     },
     {
-      id: "movie2",
+      id: "418",
+      imdbId: "tt38984184",
+      imdbRating: "7.8",
       playbackId: "nGjzpY2xyH4upcctOiYcCi1mIdeUES7gm005vkARezvY",
+      imdbCover: "https://m.media-amazon.com/images/M/MV5BMjI4NDQwMDM0N15BMl5BanBnXkFtZTgwMzY2NDQ5MTE@._V1_FMjpg_UX1000_.jpg",
       title: { en: "418", hi: "418" },
-      meta: { en: "2025 · U/A 13+ · 1h 58m · Thriller", hi: "2025 · U/A 13+ · 1घं 58मि · थ्रिलर" },
+      year: "2026",
+      cert: "A",
+      runtime: { en: "2h 28m", hi: "2घं 28मि" },
+      genre: { en: "Horror Mystery Thriller", hi: "हॉरर मिस्ट्री थ्रिलर" },
       synopsis: {
-        en: "A cryptic radio signal sends a small town into chaos. The number 418 holds the key to everything.",
-        hi: "एक रहस्यमय रेडियो संकेत एक छोटे शहर को अराजकता में धकेल देता है। संख्या 418 सब कुछ का रहस्य समेटे हुए है।"
+        en: "Behind a sealed room numbered 418 lies an unexplained phenomenon that draws a group of researchers into a terrifying spiral of secrets.",
+        hi: "सील किए गए कमरा नंबर 418 के पीछे छिपा एक अनसुलझा रहस्य शोधकर्ताओं को भयानक सच्चाइयों के भँवर में खींच लेता है।"
       },
-      director: ["N. Kapoor"],
+      director: ["Kirtan Nadagouda"],
       cast: [
-        { n: "Aditya Sen", r: "Ravi" },
-        { n: "Priya Malhotra", r: "Inspector Nisha" },
-        { n: "Karan Bhatia", r: "The Voice" }
+        { n: "Chaithra J. Achar", r: "Devika" },
+        { n: "Ramesh Indira", r: "Dr. Subash Patil" },
+        { n: "Surya Raj Veerabathini", r: "Vivek Shankar" },
+        { n: "Charan Lakkaraju", r: "Rohith" },
+        { n: "Preethi Pagadala", r: "Saisha" }
       ],
-      details: ["Dolby Vision", "Hindi · English"],
-      badge: "Trending"
+      details: ["IMDb tt38984184", "4K HDR", "Dolby Digital", "Telugu", "Kannada"]
     },
     {
-      id: "movie3",
+      id: "coolie",
+      imdbId: "tt27441481",
+      imdbRating: "7.9",
       playbackId: "3gQlJ8WdCI397fh9ddDjJ01f16TNFixtDJccULfeC2eQ",
+      imdbCover: "https://m.media-amazon.com/images/M/MV5BYmQ4YWMxYjUtNjZmYi00MDQ1LWFjMjMtNjA5ZDdiYjdiODU5XkEyXkFqcGdeQXVyMTMzNDExODE5._V1_FMjpg_UX1000_.jpg",
       title: { en: "Coolie", hi: "कुली" },
-      meta: { en: "2024 · U/A 13+ · 2h 05m · Drama", hi: "2024 · U/A 13+ · 2घं 05मि · ड्रामा" },
+      year: "2025",
+      cert: "U/A 16+",
+      runtime: { en: "2h 50m", hi: "2घं 50मि" },
+      genre: { en: "Action Crime Thriller", hi: "एक्शन क्राइम थ्रिलर" },
       synopsis: {
-        en: "The untold story of the hands that built a city — and the man who carried its weight on his shoulders.",
-        hi: "उन हाथों की अनकही कहानी जिन्होंने एक शहर बनाया — और उस आदमी की, जिसने उसका बोझ अपने कंधों पर उठाया।"
+        en: "A former harbour union leader investigates the suspicious death of his close friend, uncovering a powerful gold-smuggling syndicate.",
+        hi: "एक पूर्व बंदरगाह यूनियन नेता अपने करीबी दोस्त की संदिग्ध मौत की जांच करते हुए एक खतरनाक तस्करी सिंडिकेट का पर्दाफाश करता है।"
       },
-      director: ["R. Deshmukh"],
+      director: ["Lokesh Kanagaraj"],
       cast: [
-        { n: "Salim Khan", r: "Coolie" },
-        { n: "Meena Pillai", r: "Lakshmi" },
-        { n: "Dev Anand", r: "The Contractor" }
+        { n: "Rajinikanth", r: "Devaraj (Deva)" },
+        { n: "Nagarjuna Akkineni", r: "Simon" },
+        { n: "Soubin Shahir", r: "Dayalan" },
+        { n: "Upendra", r: "Kaleesha" },
+        { n: "Shruti Haasan", r: "Preethi Rajashekar" },
+        { n: "Sathyaraj", r: "Rajashekar" },
+        { n: "Aamir Khan", r: "Dahaa" }
       ],
-      details: ["4K", "Dolby Atmos", "Hindi · Tamil"]
+      details: ["IMDb tt27441481", "4K UHD", "Dolby Atmos", "Tamil", "Hindi"]
     },
     {
-      id: "movie4",
+      id: "dhurandhar2",
+      imdbId: "tt33014583",
+      imdbRating: "8.4",
       playbackId: "wxRk4XxOPIgkptGhxa302GXICyDw2DS02beHLW2302apB00",
-      title: { en: "Dhurandhar 2 – The Revenge", hi: "धुरंधर 2 – द रिवेंज" },
-      meta: { en: "2025 · U/A 16+ · 2h 24m · Action", hi: "2025 · U/A 16+ · 2घं 24मि · एक्शन" },
+      imdbCover: "https://m.media-amazon.com/images/M/MV5BMDBmYTZjNjUtN2M1MS00MTQ2LTk2ODgtNzc2M2QyZGE5NTVjXkEyXkFqcGdeQXVyNzAwMjU2MTY@._V1_FMjpg_UX1000_.jpg",
+      title: { en: "Dhurandhar 2: The Revenge", hi: "धुरंधर 2: द रिवेंज" },
+      year: "2026",
+      cert: "U/A 16+",
+      runtime: { en: "3h 14m", hi: "3घं 14मि" },
+      genre: { en: "Espionage Action Thriller", hi: "जासूसी एक्शन थ्रिलर" },
       synopsis: {
-        en: "Betrayed and left for dead, Dhurandhar returns with nothing to lose — and an entire empire to burn.",
-        hi: "धोखा और मौत के मुँह से लौटा धुरंधर — अब उसके पास खोने को कुछ नहीं, और जलाने को पूरा साम्राज्य है।"
+        en: "Deep inside Karachi's criminal underworld, an undercover Indian intelligence operative strikes back to dismantle a cross-border terror syndicate.",
+        hi: "कराची के अंडरवर्ल्ड के भीतर एक भारतीय खुफिया एजेंट सीमा पार आतंकी नेटवर्क को जड़ से मिटाने के लिए निर्णायक वार करता है।"
       },
-      director: ["V. Mehta"],
+      director: ["Aditya Dhar"],
       cast: [
-        { n: "Arjun Singh", r: "Dhurandhar" },
-        { n: "Tara Rao", r: "Agent Veena" },
-        { n: "Harsh Joshi", r: "The Boss" }
+        { n: "Ranveer Singh", r: "Hamza Ali Mazari / Jaskirat Singh" },
+        { n: "R. Madhavan", r: "Ajay Sanyal" },
+        { n: "Arjun Rampal", r: "Major Iqbal" },
+        { n: "Sanjay Dutt", r: "SP Chaudhary Aslam" },
+        { n: "Akshaye Khanna", r: "Rehman Dakait" },
+        { n: "Sara Arjun", r: "Yalina Jamali" }
       ],
-      details: ["IMAX Enhanced", "Dolby Atmos", "Hindi · Punjabi"],
-      badge: "Premiere"
+      details: ["IMDb tt33014583", "IMAX Format", "Dolby Atmos", "Hindi"]
     },
     {
-      id: "movie5",
+      id: "missionmangal",
+      imdbId: "tt9248972",
+      imdbRating: "6.5",
       playbackId: "ONJQcGA3CoeaknJun00vcEmFWk23019SU5ndAuRyFslOo",
+      imdbCover: "https://m.media-amazon.com/images/M/MV5BZGFmMzVhYzItYjY5ZS00OTk0LWE4NzYtN2U4YzNhNjM5N2NmXkEyXkFqcGdeQXVyNjE1OTQ0NjA@._V1_FMjpg_UX1000_.jpg",
       title: { en: "Mission Mangal", hi: "मिशन मंगल" },
-      meta: { en: "2019 · U/A 13+ · 2h 10m · Drama", hi: "2019 · U/A 13+ · 2घं 10मि · ड्रामा" },
+      year: "2019",
+      cert: "U",
+      runtime: { en: "2h 10m", hi: "2घं 10मि" },
+      genre: { en: "Space Science Drama", hi: "अंतरिक्ष विज्ञान ड्रामा" },
       synopsis: {
-        en: "Based on India's Mars Orbiter Mission — a team of ISRO scientists race against impossible odds to put a satellite into Mars orbit on the first attempt.",
-        hi: "भारत के मंगल ऑर्बिटर मिशन पर आधारित — ISRO के वैज्ञानिकों की टीम पहले ही प्रयास में मंगल की कक्षा में उपग्रह स्थापित करने की असंभव चुनौती से जूझती है।"
+        en: "A dedicated team of ISRO scientists overcome tight budgets and technical hurdles to launch India's Mars Orbiter Mission on its maiden attempt.",
+        hi: "ISRO के वैज्ञानिकों की एक समर्पित टीम सीमित बजट और तकनीकी चुनौतियों को पार कर पहले ही प्रयास में भारत का मंगल मिशन सफल बनाती है।"
       },
       director: ["Jagan Shakti"],
       cast: [
         { n: "Akshay Kumar", r: "Rakesh Dhawan" },
         { n: "Vidya Balan", r: "Tara Shinde" },
         { n: "Sonakshi Sinha", r: "Eka Gandhi" },
-        { n: "Taapsee Pannu", r: "Kritika Agarwal" }
+        { n: "Taapsee Pannu", r: "Kritika Aggarwal" },
+        { n: "Nithya Menen", r: "Varsha Pillai" },
+        { n: "Kirti Kulhari", r: "Neha Siddiqui" },
+        { n: "Sharman Joshi", r: "Parmeshwar Joshi" }
       ],
-      details: ["4K", "Dolby Atmos", "Hindi · English"]
+      details: ["IMDb tt9248972", "4K UHD", "Dolby Atmos", "Hindi"]
     },
     {
-      id: "movie6",
+      id: "12thfail",
+      imdbId: "tt23849204",
+      imdbRating: "8.8",
       playbackId: "KrtJUEZDpveAjn9cXZPay9mPXEcLlFh1eLec579Zme8",
+      imdbCover: "https://m.media-amazon.com/images/M/MV5BNDY3N2YzOTItY2EyYS00N2M1LTk0YzYtNjA1ZmM0Y2U0Y2M4XkEyXkFqcGdeQXVyMTUzNTgzNzM0._V1_FMjpg_UX1000_.jpg",
       title: { en: "12th Fail", hi: "12वीं फेल" },
-      meta: { en: "2023 · U/A 13+ · 2h 27m · Drama · Biography", hi: "2023 · U/A 13+ · 2घं 27मि · ड्रामा · बायोग्राफी" },
+      year: "2023",
+      cert: "U",
+      runtime: { en: "2h 27m", hi: "2घं 27मि" },
+      genre: { en: "Biographical Drama", hi: "बायोग्राफिकल ड्रामा" },
       synopsis: {
-        en: "A young man from a small village defies impossible odds to crack India's toughest civil services exam — one failure at a time.",
-        hi: "एक छोटे से गाँव का युवा भारत की सबसे कठिन सिविल सेवा परीक्षा पास करने के लिए असंभव चुनौतियों से जूझता है — हर असफलता के बाद फिर खड़ा होता है।"
+        en: "Inspired by the real-life journey of IPS officer Manoj Kumar Sharma, who rose from extreme poverty in Chambal to clear India's toughest civil services exam.",
+        hi: "चंबल के एक छोटे गाँव से निकलकर भारत की सबसे कठिन सिविल सेवा परीक्षा पास करने वाले IPS अधिकारी मनोज कुमार शर्मा की सच्ची कहानी।"
       },
       director: ["Vidhu Vinod Chopra"],
       cast: [
         { n: "Vikrant Massey", r: "Manoj Kumar Sharma" },
         { n: "Medha Shankr", r: "Shraddha Joshi" },
-        { n: "Anant V Joshi", r: "Pritam Pandey" }
+        { n: "Anant V Joshi", r: "Pritam Pandey" },
+        { n: "Anshumaan Pushkar", r: "Gauri Bhaiya" },
+        { n: "Priyanshu Chatterjee", r: "DSP Dushyant Singh" }
       ],
-      details: ["4K Ultra", "Dolby Atmos", "Hindi"],
-      badge: "Award Winner"
+      details: ["IMDb tt23849204", "4K UHD", "Dolby Atmos", "Hindi"]
     },
     {
-      id: "movie7",
+      id: "spidermanbnd",
+      imdbId: "tt22084616",
+      imdbRating: "8.5",
       playbackId: "OMQdXrxim9b5w81ZhgEWsKukULQeQnSpDr4kgdwkeyg",
+      imdbCover: "https://m.media-amazon.com/images/M/MV5BNGQ0YTQyYTgtNWI2YS00NTE2LWJmNDItNTFlMTUwNmFlZTM0XkEyXkFqcGc@._V1_FMjpg_UX1000_.jpg",
       title: { en: "Spider-Man: Brand New Day", hi: "स्पाइडर-मैन: ब्रांड न्यू डे" },
-      meta: { en: "2026 · U/A 13+ · 2h 15m · Action · Sci-Fi", hi: "2026 · U/A 13+ · 2घं 15मि · एक्शन · साइ-फाई" },
+      year: "2026",
+      cert: "U/A 13+",
+      runtime: { en: "2h 25m", hi: "2घं 25मि" },
+      genre: { en: "Superhero Action Sci-Fi", hi: "सुपरहीरो एक्शन साइ-फाई" },
       synopsis: {
-        en: "Peter Parker begins again — a fresh chapter in the Spider-Man saga where every choice rewrites the future.",
-        hi: "पीटर पार्कर फिर से शुरुआत करता है — स्पाइडर-मैन की कहानी का एक नया अध्याय, जहाँ हर फैसला भविष्य बदल देता है।"
+        en: "Forgotten by the world, Peter Parker protects New York City from street-level threats while confronting emerging powers and old allies.",
+        hi: "पूरी दुनिया द्वारा भुला दिए जाने के बाद पीटर पार्कर न्यूयॉर्क शहर की रक्षा करता है और नई शक्तियों व चुनौतियों का सामना करता है।"
       },
       director: ["Destin Daniel Cretton"],
       cast: [
         { n: "Tom Holland", r: "Peter Parker / Spider-Man" },
-        { n: "Zendaya", r: "MJ" },
-        { n: "Jacob Batalon", r: "Ned Leeds" }
+        { n: "Zendaya", r: "Michelle MJ Jones-Watson" },
+        { n: "Sadie Sink", r: "Jean Grey" },
+        { n: "Jacob Batalon", r: "Ned Leeds" },
+        { n: "Jon Bernthal", r: "Frank Castle" },
+        { n: "Mark Ruffalo", r: "Bruce Banner" }
       ],
-      details: ["4K Ultra", "Dolby Atmos", "English · Hindi"],
-      badge: "Coming Soon"
+      details: ["IMDb tt22084616", "4K Dolby Vision", "Dolby Atmos", "English", "Hindi"]
     },
     {
-      id: "movie8",
+      id: "hanumanansh",
+      imdbId: "tt39390582",
+      imdbRating: "8.3",
       playbackId: "027mKnMVFDV00dG1RM00I7TaLr802Qrzee9017l3vepIpM68",
+      imdbCover: "https://m.media-amazon.com/images/M/MV5BNzlkNmNlZDMtYTk3Mi00YjE5LThkYmItMWE2N2EzNjYzZjM5XkEyXkFqcGc@._V1_FMjpg_UX1000_.jpg",
       title: { en: "Hanuman Ansh", hi: "हनुमान अंश" },
-      meta: { en: "2025 · U/A 13+ · 2h 15m · Animation · Mythological", hi: "2025 · U/A 13+ · 2घं 15मि · एनिमेशन · पौराणिक" },
+      year: "2026",
+      cert: "U",
+      runtime: { en: "2h 30m", hi: "2घं 30मि" },
+      genre: { en: "Spiritual Biographical Drama", hi: "आध्यात्मिक बायोग्राफिकल ड्रामा" },
       synopsis: {
-        en: "A divine fragment of Lord Hanuman descends to earth to protect the innocent and battle the darkness of a new age.",
-        hi: "भगवान हनुमान का एक दिव्य अंश धरती पर अवतरित होता है — निर्दोषों की रक्षा करने और नए युग के अंधकार से लड़ने के लिए।"
+        en: "Following the early spiritual awakening of young Lakshmi Narayan in pre-Independence India and his transformation into Sant Neem Karoli Baba.",
+        hi: "स्वतंत्रता-पूर्व भारत में बालक लक्ष्मी नारायण की आध्यात्मिक यात्रा और संत नीम करोली बाबा बनने की प्रेरक गाथा।"
       },
-      director: ["Charuvi Agrawal"],
+      director: ["Vishal Chaturvedi"],
       cast: [
-        { n: "Voice Cast", r: "Hanuman" },
-        { n: "Voice Cast", r: "Ram" },
-        { n: "Voice Cast", r: "Sita" }
+        { n: "Shobhinaw Satyaa", r: "Lakshmi Narayan / Neem Karoli Baba" },
+        { n: "Chandan K Anand", r: "Ram Nandan Bhosale" },
+        { n: "Anil Rastogi", r: "Mahant Ji" },
+        { n: "Purnima Tiwari", r: "Ram Beti" },
+        { n: "Vihaan Shedge", r: "Young Maharaj Ji" }
       ],
-      details: ["4K Ultra", "Dolby Atmos", "Hindi · Telugu"],
-      badge: "Animation"
+      details: ["IMDb tt39390582", "4K UHD", "Dolby Atmos", "Hindi"]
     }
   ];
 
-  // Attach real Mux thumbnails to every movie
+  /* Attach Mux fallback frame & cache movie catalog into IndexedDB */
   MOVIES.forEach(function(m){
-    m.cardImage = muxThumb(m.playbackId, { width: 1280, time: 5 });
-    m.backdropImage = muxThumb(m.playbackId, { width: 1920, time: 8 });
+    m.backdropFrame = muxBackdrop(m.playbackId);
+    KcnxIDB.put("movies", {
+      id: m.id,
+      imdbId: m.imdbId,
+      imdbRating: m.imdbRating,
+      playbackId: m.playbackId,
+      title: m.title.en,
+      director: m.director,
+      cast: m.cast
+    });
   });
 
-  var FALLBACKS = [
-    "radial-gradient(circle at 30% 30%,#7a1520,transparent 55%),radial-gradient(circle at 70% 80%,#2a0d40,transparent 60%),#0a0204",
-    "radial-gradient(circle at 30% 30%,#1a3a5a,transparent 55%),radial-gradient(circle at 70% 80%,#3a0d40,transparent 60%),#02050a",
-    "radial-gradient(circle at 30% 30%,#5a3a0a,transparent 55%),radial-gradient(circle at 70% 80%,#401a0d,transparent 60%),#0a0502",
-    "radial-gradient(circle at 30% 30%,#2a0a4a,transparent 55%),radial-gradient(circle at 70% 80%,#0a3a4a,transparent 60%),#02040a",
-    "radial-gradient(circle at 30% 30%,#7a300a,transparent 55%),radial-gradient(circle at 70% 80%,#3a0a20,transparent 60%),#0a0204"
-  ];
-
   /* ============================================================
-     AUTHENTICATION & VIEW MANAGEMENT
+     AUTH & PROFILE ONBOARDING FLOW
      ============================================================ */
-  var getstarted = document.getElementById("getstarted");
+  var gateScreen = document.getElementById("gateScreen");
   var app = document.getElementById("app");
   var intro = document.getElementById("intro");
   var introVideo = document.getElementById("introVideo");
-  var getStartedBtn = document.getElementById("getStartedBtn");
+  var profileForm = document.getElementById("profileForm");
+  var continueBtn = document.getElementById("continueBtn");
+  var formStatus = document.getElementById("formStatus");
+  var userPill = document.getElementById("userPill");
+  var userInitial = document.getElementById("userInitial");
+  var userDisplayName = document.getElementById("userDisplayName");
   var signOutBtn = document.getElementById("signOutBtn");
 
-  var introTimer = null, introStarted = false;
+  var introTimer = null;
+  var activeProfile = null;
 
-  // Show the main app (skip login & intro)
-  function showApp(){
+  function applyUserHeader(profile){
+    if (!profile) return;
+    activeProfile = profile;
+    var cleanName = (profile.fullName || "Member").trim();
+    userInitial.textContent = cleanName.charAt(0).toUpperCase();
+    userDisplayName.textContent = cleanName;
+    userPill.style.display = "inline-flex";
+    signOutBtn.style.display = "inline-block";
+  }
+
+  function enterCatalog(){
     if (introTimer){ clearTimeout(introTimer); introTimer = null; }
     try{ introVideo.pause(); }catch(e){}
     intro.classList.remove("show");
-    intro.setAttribute("aria-hidden","true");
-    getstarted.style.display = "none";
+    intro.setAttribute("aria-hidden", "true");
+    gateScreen.style.display = "none";
     app.classList.add("active");
     document.body.classList.remove("locked");
+    observeTiles();
   }
 
-  // Watch for Firebase Auth state
-  window.kcnxAuth.onAuthStateChanged(function(user){
-    if (user) {
-      // User is signed in (either just now or from previous session)
-      if (intro.classList.contains("show")) {
-        // If the intro is currently playing, let it finish before showing the app
-        introVideo.addEventListener("ended", showApp, { once: true });
-      } else {
-        // Direct entry (already logged in)
-        showApp();
-      }
-    } else {
-      // User is signed out
-      getstarted.style.display = "block";
-      app.classList.remove("active");
-      document.body.classList.remove("locked");
-    }
-  });
-
-  function playIntro(){
+  function startIntroThenCatalog(){
     intro.classList.add("show");
-    intro.setAttribute("aria-hidden","false");
+    intro.setAttribute("aria-hidden", "false");
     document.body.classList.add("locked");
     introVideo.currentTime = 0;
     introVideo.muted = false;
     introVideo.volume = 1;
     var p = introVideo.play();
-    if (p && p.catch) p.catch(function(){
-      introVideo.muted = true;
-      introVideo.play().catch(showApp);
-    });
-    introTimer = setTimeout(showApp, 30000);
+    if (p && p.catch){
+      p.catch(function(){
+        introVideo.muted = true;
+        introVideo.play().catch(enterCatalog);
+      });
+    }
+    introVideo.addEventListener("ended", enterCatalog, { once: true });
+    introTimer = setTimeout(enterCatalog, 28000);
   }
+  introVideo.addEventListener("error", enterCatalog);
 
-  getStartedBtn.addEventListener("click", function(){
-    // Disable button to prevent double clicks
-    this.disabled = true;
-    this.style.opacity = "0.7";
-
-    // Sign in anonymously via Firebase, then play intro
-    window.kcnxSignIn().then(function(){
-      if (!introStarted) playIntro();
-    }).catch(function(err){
-      console.error("Auth error:", err);
-      // Fallback: still show the app if auth fails
-      showApp();
-    });
+  /* Check existing session in IndexedDB & Firestore */
+  window.kcnxAuth.onAuthStateChanged(async function(user){
+    if (user){
+      var localProf = await KcnxIDB.get("profile", "current");
+      if (!localProf && window.kcnxLoadProfileFromFirestore){
+        try{
+          localProf = await window.kcnxLoadProfileFromFirestore(user.uid);
+          if (localProf){
+            await KcnxIDB.put("profile", Object.assign({ id: "current", uid: user.uid }, localProf));
+          }
+        }catch(e){}
+      }
+      if (localProf && localProf.fullName){
+        applyUserHeader(localProf);
+        if (!intro.classList.contains("show")){
+          enterCatalog();
+        }
+        return;
+      }
+    }
+    gateScreen.style.display = "flex";
+    app.classList.remove("active");
+    userPill.style.display = "none";
+    signOutBtn.style.display = "none";
   });
 
-  introVideo.addEventListener("playing", function(){ introStarted = true; });
-  introVideo.addEventListener("error", showApp);
+  profileForm.addEventListener("submit", async function(e){
+    e.preventDefault();
+    formStatus.textContent = "";
+    continueBtn.disabled = true;
 
-  signOutBtn.addEventListener("click", function(){
-    window.kcnxSignOut().then(function(){
-      window.location.reload();
-    });
+    var profileData = {
+      fullName: document.getElementById("profName").value.trim(),
+      username: document.getElementById("profHandle").value.trim(),
+      age: Number(document.getElementById("profAge").value),
+      email: document.getElementById("profEmail").value.trim(),
+      region: document.getElementById("profRegion").value.trim(),
+      favoriteGenre: document.getElementById("profGenre").value,
+      verified: true
+    };
+
+    try{
+      var cred = await window.kcnxSignIn();
+      var uid = cred.user.uid;
+      await KcnxIDB.put("profile", Object.assign({ id: "current", uid: uid }, profileData));
+      await window.kcnxSaveProfileToFirestore(uid, profileData);
+      applyUserHeader(profileData);
+      startIntroThenCatalog();
+    }catch(err){
+      console.error(err);
+      await KcnxIDB.put("profile", Object.assign({ id: "current", uid: "local" }, profileData));
+      applyUserHeader(profileData);
+      startIntroThenCatalog();
+    }finally{
+      continueBtn.disabled = false;
+    }
+  });
+
+  signOutBtn.addEventListener("click", async function(){
+    await KcnxIDB.clear("profile");
+    await window.kcnxSignOut();
+    window.location.reload();
   });
 
   /* ============================================================
      BILLBOARD
      ============================================================ */
+  var FEATURED = MOVIES[3]; /* Dhurandhar 2: The Revenge */
   var billboardBackdrop = document.getElementById("billboardBackdrop");
   var billboardTitle = document.getElementById("billboardTitle");
   var billboardMeta = document.getElementById("billboardMeta");
   var billboardSynopsis = document.getElementById("billboardSynopsis");
 
-  var FEATURED = MOVIES[MOVIES.length - 1];
-
-  function setBillboardBackdrop(){
-    billboardBackdrop.style.backgroundImage = "url('" + FEATURED.backdropImage + "')";
-    billboardBackdrop.style.backgroundSize = "cover";
-    billboardBackdrop.style.backgroundPosition = "center 30%";
+  function setHeroMedia(){
+    billboardBackdrop.style.backgroundImage = "url('" + FEATURED.backdropFrame + "')";
     var probe = new Image();
     probe.onerror = function(){
-      billboardBackdrop.style.backgroundImage = "none";
-      billboardBackdrop.style.background = FALLBACKS[FALLBACKS.length - 1];
+      billboardBackdrop.style.backgroundImage = "url('" + FEATURED.imdbCover + "')";
     };
-    probe.src = FEATURED.backdropImage;
+    probe.src = FEATURED.backdropFrame;
   }
 
   function refreshBillboardText(){
     billboardTitle.textContent = FEATURED.title[lang];
-    billboardMeta.textContent = FEATURED.meta[lang];
+    billboardMeta.innerHTML =
+      '<span class="imdb-tag">IMDb ' + FEATURED.imdbRating + '</span>' +
+      '<span>' + FEATURED.year + '</span>' +
+      '<span class="meta-sep"></span>' +
+      '<span>' + FEATURED.cert + '</span>' +
+      '<span class="meta-sep"></span>' +
+      '<span>' + FEATURED.runtime[lang] + '</span>' +
+      '<span class="meta-sep"></span>' +
+      '<span>' + FEATURED.genre[lang] + '</span>';
     billboardSynopsis.textContent = FEATURED.synopsis[lang];
   }
 
   /* ============================================================
-     ROWS
+     5 ROWS x 5 COLUMNS HORIZONTAL TILES + SCROLL ANIMATION
      ============================================================ */
-  var rowPopular = document.getElementById("rowPopular");
-  var rowTrending = document.getElementById("rowTrending");
+  var catalogWrapper = document.getElementById("catalogWrapper");
 
-  function buildCard(m, idx){
+  var ROW_BLUEPRINTS = [
+    { key: "row1", order: [0, 3, 2, 6, 1] },
+    { key: "row2", order: [5, 4, 7, 0, 2] },
+    { key: "row3", order: [6, 1, 7, 3, 4] },
+    { key: "row4", order: [2, 0, 5, 3, 4] },
+    { key: "row5", order: [5, 6, 3, 7, 0] }
+  ];
+
+  function createTile(movie, delayIndex){
     var btn = document.createElement("button");
-    btn.className = "card";
+    btn.className = "tile";
     btn.type = "button";
-    btn.setAttribute("aria-label", m.title[lang]);
+    btn.style.transitionDelay = (delayIndex * 55) + "ms";
+    btn.setAttribute("aria-label", movie.title[lang]);
 
     var img = document.createElement("img");
-    img.className = "card-img";
-    img.alt = m.title[lang];
-    img.src = m.cardImage;
+    img.className = "tile-cover";
+    img.alt = movie.title[lang];
     img.loading = "lazy";
+    img.referrerPolicy = "no-referrer";
+    img.src = movie.imdbCover;
     img.onerror = function(){
-      img.style.display = "none";
-      btn.style.background = FALLBACKS[idx % FALLBACKS.length];
+      img.onerror = null;
+      img.src = movie.backdropFrame;
     };
     btn.appendChild(img);
 
-    if (m.badge){
-      var badge = document.createElement("span");
-      badge.className = "card-badge";
-      badge.textContent = m.badge;
-      btn.appendChild(badge);
-    }
+    var score = document.createElement("span");
+    score.className = "tile-imdb";
+    score.textContent = "IMDb " + movie.imdbRating;
+    btn.appendChild(score);
 
-    var ov = document.createElement("div");
-    ov.className = "card-overlay";
-    var t = document.createElement("div");
-    t.className = "card-title";
-    t.textContent = m.title[lang];
-    var s = document.createElement("div");
-    s.className = "card-sub";
-    s.textContent = m.meta[lang];
-    ov.appendChild(t);
-    ov.appendChild(s);
-    btn.appendChild(ov);
+    var shade = document.createElement("div");
+    shade.className = "tile-shade";
 
-    btn.addEventListener("click", function(){ openDetail(m); });
+    var name = document.createElement("div");
+    name.className = "tile-name";
+    name.textContent = movie.title[lang];
+
+    var sub = document.createElement("div");
+    sub.className = "tile-sub";
+    sub.textContent = movie.year + "  |  " + movie.runtime[lang] + "  |  " + movie.genre[lang];
+
+    shade.appendChild(name);
+    shade.appendChild(sub);
+    btn.appendChild(shade);
+
+    btn.addEventListener("click", function(){
+      openDetail(movie);
+    });
+
     return btn;
   }
 
-  function renderRows(){
-    rowPopular.innerHTML = "";
-    rowTrending.innerHTML = "";
+  function renderCatalog(){
+    catalogWrapper.innerHTML = "";
+    ROW_BLUEPRINTS.forEach(function(rowSpec){
+      var section = document.createElement("section");
+      section.className = "catalog-row";
 
-    var half = Math.ceil(MOVIES.length / 2);
-    MOVIES.forEach(function(m, i){
-      if (i < half) rowPopular.appendChild(buildCard(m, i));
-      else rowTrending.appendChild(buildCard(m, i));
-    });
+      var head = document.createElement("div");
+      head.className = "row-header";
 
-    if (rowTrending.children.length < 3){
-      MOVIES.slice(0, 3).forEach(function(m, i){
-        rowTrending.appendChild(buildCard(m, i));
+      var h2 = document.createElement("h2");
+      h2.className = "row-title";
+      h2.textContent = I18N[lang][rowSpec.key];
+
+      var controls = document.createElement("div");
+      controls.className = "row-controls";
+
+      var prevBtn = document.createElement("button");
+      prevBtn.className = "row-arrow";
+      prevBtn.type = "button";
+      prevBtn.setAttribute("aria-label", "Scroll left");
+      prevBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="15 18 9 12 15 6"/></svg>';
+
+      var nextBtn = document.createElement("button");
+      nextBtn.className = "row-arrow";
+      nextBtn.type = "button";
+      nextBtn.setAttribute("aria-label", "Scroll right");
+      nextBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>';
+
+      controls.appendChild(prevBtn);
+      controls.appendChild(nextBtn);
+      head.appendChild(h2);
+      head.appendChild(controls);
+
+      var track = document.createElement("div");
+      track.className = "tiles-grid";
+
+      rowSpec.order.forEach(function(movieIdx, colIdx){
+        track.appendChild(createTile(MOVIES[movieIdx], colIdx));
       });
-    }
+
+      prevBtn.addEventListener("click", function(){
+        track.scrollBy({ left: -track.clientWidth * 0.85, behavior: "smooth" });
+      });
+      nextBtn.addEventListener("click", function(){
+        track.scrollBy({ left: track.clientWidth * 0.85, behavior: "smooth" });
+      });
+
+      section.appendChild(head);
+      section.appendChild(track);
+      catalogWrapper.appendChild(section);
+    });
+    observeTiles();
   }
 
-  function refreshDynamicText(){
-    refreshBillboardText();
-    renderRows();
-    if (currentDetailMovie) populateDetail(currentDetailMovie);
+  var tileObserver = null;
+  function observeTiles(){
+    var tiles = document.querySelectorAll(".tile");
+    if (!("IntersectionObserver" in window)){
+      tiles.forEach(function(t){ t.classList.add("in-view"); });
+      return;
+    }
+    if (tileObserver) tileObserver.disconnect();
+    tileObserver = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        if (entry.isIntersecting){
+          entry.target.classList.add("in-view");
+          tileObserver.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12 });
+
+    tiles.forEach(function(tile){
+      tileObserver.observe(tile);
+    });
   }
 
   /* ============================================================
-     DETAIL PAGE
+     DETAIL OVERLAY WITH ACCURATE CAST & CREW
      ============================================================ */
   var detailPage = document.getElementById("detailPage");
   var detailBackdrop = document.getElementById("detailBackdrop");
@@ -942,22 +1614,33 @@ window.kcnxSignOut = () => signOut(auth);
   var detailCast = document.getElementById("detailCast");
   var detailDetails = document.getElementById("detailDetails");
   var detailBackBtn = document.getElementById("detailBackBtn");
-
   var currentDetailMovie = null;
 
+  function initialsOf(name){
+    var parts = name.trim().split(/\s+/);
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
   function populateDetail(m){
-    detailBackdrop.style.backgroundImage = "url('" + m.backdropImage + "')";
-    detailBackdrop.style.backgroundSize = "cover";
-    detailBackdrop.style.backgroundPosition = "center 30%";
+    detailBackdrop.style.backgroundImage = "url('" + m.backdropFrame + "')";
     var probe = new Image();
     probe.onerror = function(){
-      detailBackdrop.style.backgroundImage = "none";
-      detailBackdrop.style.background = FALLBACKS[0];
+      detailBackdrop.style.backgroundImage = "url('" + m.imdbCover + "')";
     };
-    probe.src = m.backdropImage;
+    probe.src = m.backdropFrame;
 
     detailTitle.textContent = m.title[lang];
-    detailMeta.textContent = m.meta[lang];
+    detailMeta.innerHTML =
+      '<span class="imdb-tag">IMDb ' + m.imdbRating + '</span>' +
+      '<span>' + m.year + '</span>' +
+      '<span class="meta-sep"></span>' +
+      '<span>' + m.cert + '</span>' +
+      '<span class="meta-sep"></span>' +
+      '<span>' + m.runtime[lang] + '</span>' +
+      '<span class="meta-sep"></span>' +
+      '<span>' + m.genre[lang] + '</span>';
+
     detailSynopsis.textContent = m.synopsis[lang];
 
     detailDirector.innerHTML = "";
@@ -970,19 +1653,26 @@ window.kcnxSignOut = () => signOut(auth);
 
     detailCast.innerHTML = "";
     m.cast.forEach(function(c){
-      var cc = document.createElement("div");
-      cc.className = "cast-card";
+      var card = document.createElement("div");
+      card.className = "cast-item";
+
       var av = document.createElement("div");
-      av.className = "avatar";
-      av.style.backgroundImage = "linear-gradient(135deg,#3a1520,#1a0a14)";
-      var n = document.createElement("div");
-      n.className = "cname";
-      n.textContent = c.n;
-      var r = document.createElement("div");
-      r.className = "crole";
-      r.textContent = c.r;
-      cc.appendChild(av); cc.appendChild(n); cc.appendChild(r);
-      detailCast.appendChild(cc);
+      av.className = "cast-initials";
+      av.textContent = initialsOf(c.n);
+
+      var info = document.createElement("div");
+      var nm = document.createElement("div");
+      nm.className = "cast-name";
+      nm.textContent = c.n;
+      var rl = document.createElement("div");
+      rl.className = "cast-role";
+      rl.textContent = c.r;
+
+      info.appendChild(nm);
+      info.appendChild(rl);
+      card.appendChild(av);
+      card.appendChild(info);
+      detailCast.appendChild(card);
     });
 
     detailDetails.innerHTML = "";
@@ -998,17 +1688,18 @@ window.kcnxSignOut = () => signOut(auth);
     currentDetailMovie = m;
     populateDetail(m);
     detailPage.classList.add("show");
-    detailPage.setAttribute("aria-hidden","false");
+    detailPage.setAttribute("aria-hidden", "false");
     document.body.classList.add("locked");
     detailPage.scrollTop = 0;
   }
+
   function closeDetail(){
     detailPage.classList.remove("show");
-    detailPage.setAttribute("aria-hidden","true");
+    detailPage.setAttribute("aria-hidden", "true");
     document.body.classList.remove("locked");
   }
-  detailBackBtn.addEventListener("click", closeDetail);
 
+  detailBackBtn.addEventListener("click", closeDetail);
   document.getElementById("billboardInfo").addEventListener("click", function(){
     openDetail(FEATURED);
   });
@@ -1020,22 +1711,12 @@ window.kcnxSignOut = () => signOut(auth);
   });
 
   /* ============================================================
-     TOPBAR
-     ============================================================ */
-  var topbar = document.getElementById("topbar");
-  window.addEventListener("scroll", function(){
-    if (window.scrollY > 30) topbar.classList.add("scrolled");
-    else topbar.classList.remove("scrolled");
-  }, {passive:true});
-
-  /* ============================================================
-     MUX PLAYER MODAL + DOLBY BADGE
+     MUX PLAYER MODAL
      ============================================================ */
   var muxModal = document.getElementById("muxModal");
   var muxFrame = document.getElementById("muxFrame");
   var muxClose = document.getElementById("muxClose");
   var playerBadges = document.getElementById("playerBadges");
-
   var badgesTimer = null;
 
   function showBadges(){
@@ -1043,51 +1724,54 @@ window.kcnxSignOut = () => signOut(auth);
     playerBadges.classList.remove("show");
     void playerBadges.offsetWidth;
     playerBadges.classList.add("show");
-
     badgesTimer = setTimeout(function(){
       playerBadges.classList.remove("show");
     }, 5000);
   }
 
-  function hideBadges(){
-    clearTimeout(badgesTimer);
-    badgesTimer = null;
-    playerBadges.classList.remove("show");
-  }
-
   function openMuxPlayer(movie){
+    KcnxIDB.put("history", {
+      movieId: movie.id,
+      title: movie.title.en,
+      watchedAt: Date.now()
+    });
     var url = "https://player.mux.com/" + movie.playbackId +
       "?autoplay=true&muted=false&metadata-video-title=" +
       encodeURIComponent(movie.title[lang]);
     muxFrame.src = url;
     muxModal.classList.add("show");
-    muxModal.setAttribute("aria-hidden","false");
+    muxModal.setAttribute("aria-hidden", "false");
     document.body.classList.add("locked");
-
     showBadges();
   }
 
   function closeMuxPlayer(){
     muxModal.classList.remove("show");
-    muxModal.setAttribute("aria-hidden","true");
+    muxModal.setAttribute("aria-hidden", "true");
     muxFrame.src = "about:blank";
     document.body.classList.remove("locked");
-    hideBadges();
+    clearTimeout(badgesTimer);
+    playerBadges.classList.remove("show");
   }
 
   muxClose.addEventListener("click", closeMuxPlayer);
-
   document.addEventListener("keydown", function(e){
-    if (e.key === "Escape" && muxModal.classList.contains("show")){
-      closeMuxPlayer();
+    if (e.key === "Escape"){
+      if (muxModal.classList.contains("show")) closeMuxPlayer();
+      else if (detailPage.classList.contains("show")) closeDetail();
     }
   });
 
+  var topbar = document.getElementById("topbar");
+  window.addEventListener("scroll", function(){
+    if (window.scrollY > 28) topbar.classList.add("scrolled");
+    else topbar.classList.remove("scrolled");
+  }, { passive: true });
+
   /* ============================================================
-     INIT
+     BOOT
      ============================================================ */
-  setBillboardBackdrop();
-  renderRows();
+  setHeroMedia();
   setLang("en");
 })();
 </script>
