@@ -13,8 +13,22 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, signInAnonymously, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, doc, setDoc, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  onAuthStateChanged,
+  signOut
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import {
+  getFirestore,
+  doc,
+  setDoc,
+  getDoc,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDZW2thbHNWMpm1FAbW1-sbx911QOQZq8k",
@@ -28,10 +42,23 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+const provider = new GoogleAuthProvider();
+provider.setCustomParameters({ prompt: "select_account" });
 
 window.kcnxAuth = auth;
 window.kcnxDb = db;
-window.kcnxSignIn = () => signInAnonymously(auth);
+window.kcnxSignInWithGoogle = async () => {
+  try {
+    return await signInWithPopup(auth, provider);
+  } catch (err) {
+    if (err && (err.code === "auth/popup-blocked" || err.code === "auth/cancelled-popup-request")) {
+      await signInWithRedirect(auth, provider);
+      return null;
+    }
+    throw err;
+  }
+};
+window.kcnxCheckRedirect = () => getRedirectResult(auth).catch(() => null);
 window.kcnxSignOut = () => signOut(auth);
 window.kcnxSaveProfileToFirestore = async (uid, data) => {
   await setDoc(doc(db, "users", uid), {
@@ -52,8 +79,6 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
     --red: #e50914;
     --red-hover: #f40612;
     --bg: #08080b;
-    --surface: #121218;
-    --border: rgba(255,255,255,.12);
     --ease: cubic-bezier(.22,.82,.24,1);
   }
   *{box-sizing:border-box;margin:0;padding:0}
@@ -70,7 +95,7 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   button,input,select{font-family:inherit;color:inherit}
   button{cursor:pointer;border:0;background:none}
 
-  /* RGB FLOW CANVAS LAYER (diagonal light beams + flowing spectrum waves & particles) */
+  /* RGB FLOW CANVAS LAYER */
   .rgb-flow-stage{
     position:fixed;
     inset:0;
@@ -90,8 +115,8 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
     position:absolute;
     inset:0;
     background:
-      radial-gradient(ellipse at 25% 30%, rgba(4,4,7,.18) 0%, rgba(4,4,7,.72) 78%, rgba(4,4,7,.92) 100%),
-      linear-gradient(180deg, rgba(4,4,7,.45) 0%, rgba(4,4,7,.25) 45%, rgba(8,8,11,.96) 100%);
+      radial-gradient(ellipse at 25% 30%, rgba(4,4,7,.16) 0%, rgba(4,4,7,.7) 78%, rgba(4,4,7,.92) 100%),
+      linear-gradient(180deg, rgba(4,4,7,.45) 0%, rgba(4,4,7,.22) 45%, rgba(8,8,11,.96) 100%);
   }
 
   /* HEADER */
@@ -118,29 +143,45 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   .logo img.main{width:clamp(34px,4vw,44px);height:auto}
   .logo img.text{height:clamp(26px,3.2vw,34px);width:auto}
 
-  .topbar-right{display:flex;align-items:center;gap:.85rem}
+  .topbar-right{display:flex;align-items:center;gap:.75rem}
 
+  /* CLICKABLE USER PILL WITH BLUE TICK TO EDIT PROFILE */
   .user-pill{
     display:inline-flex;
     align-items:center;
-    gap:.45rem;
-    background:rgba(255,255,255,.08);
-    border:1px solid rgba(255,255,255,.14);
-    padding:.38rem .78rem;
+    gap:.5rem;
+    background:rgba(255,255,255,.09);
+    border:1px solid rgba(255,255,255,.16);
+    padding:.34rem .75rem .34rem .42rem;
     border-radius:999px;
     font-size:.86rem;
     font-weight:600;
+    transition:background .18s,border-color .18s;
   }
-  .user-avatar-dot{
-    width:24px;height:24px;border-radius:50%;
+  .user-pill:hover{
+    background:rgba(255,255,255,.16);
+    border-color:rgba(255,255,255,.32);
+  }
+  .user-avatar-wrap{
+    width:26px;height:26px;border-radius:50%;
+    overflow:hidden;
     background:linear-gradient(135deg,#e50914,#ff7a18);
     display:inline-flex;align-items:center;justify-content:center;
-    font-size:.74rem;font-weight:800;color:#fff;
+    font-size:.75rem;font-weight:800;color:#fff;
+    flex-shrink:0;
+  }
+  .user-avatar-wrap img{
+    width:100%;height:100%;object-fit:cover;
   }
   .verified-tick{
     width:17px;height:17px;
     flex-shrink:0;
     display:inline-block;
+  }
+  .edit-hint{
+    font-size:.72rem;
+    color:rgba(255,255,255,.58);
+    margin-left:.15rem;
   }
 
   .lang-wrap{position:relative;display:inline-flex;align-items:center}
@@ -156,107 +197,86 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
     background-repeat:no-repeat;background-position:right .65rem center;
   }
   .sign-out-btn{
-    font-size:.84rem;font-weight:600;color:rgba(255,255,255,.78);
+    font-size:.84rem;font-weight:600;color:rgba(255,255,255,.82);
     padding:.45rem .8rem;border-radius:4px;
-    border:1px solid rgba(255,255,255,.2);
-    background:rgba(0,0,0,.45);
+    border:1px solid rgba(255,255,255,.22);
+    background:rgba(0,0,0,.48);
     transition:background .15s,color .15s;
   }
-  .sign-out-btn:hover{background:rgba(255,255,255,.12);color:#fff}
+  .sign-out-btn:hover{background:rgba(255,255,255,.14);color:#fff}
 
-  /* ONBOARDING / PROFILE SETUP GATE */
+  /* GOOGLE SIGNUP LANDING (NO FORM AT START) */
   .gate-screen{
     position:relative;
     z-index:10;
     min-height:100vh;
     min-height:100svh;
     display:flex;
+    flex-direction:column;
     align-items:center;
     justify-content:center;
-    padding:5.5rem 1.25rem 3rem;
+    text-align:center;
+    padding:6rem 1.25rem 4rem;
   }
-  .profile-card{
-    width:100%;
-    max-width:480px;
-    background:rgba(12,12,17,.84);
-    backdrop-filter:blur(18px);
-    -webkit-backdrop-filter:blur(18px);
-    border:1px solid rgba(255,255,255,.14);
-    border-radius:12px;
-    padding:2.2rem clamp(1.4rem,4vw,2.4rem);
-    box-shadow:0 28px 80px rgba(0,0,0,.85);
-  }
-  .profile-head{
+  .gate-box{
+    max-width:680px;
     display:flex;
+    flex-direction:column;
     align-items:center;
-    gap:.6rem;
-    margin-bottom:.45rem;
   }
-  .profile-head h1{
-    font-size:1.75rem;
-    font-weight:800;
+  .gate-emblem{
+    width:clamp(82px,14vw,122px);
+    margin-bottom:1.3rem;
+    filter:drop-shadow(0 6px 28px rgba(0,0,0,.85));
+  }
+  .gate-box h1{
+    font-size:clamp(2rem,5.2vw,3.55rem);
+    font-weight:900;
+    line-height:1.08;
     letter-spacing:-.02em;
+    text-shadow:0 4px 26px rgba(0,0,0,.88);
   }
-  .profile-sub{
-    font-size:.92rem;
-    color:rgba(255,255,255,.72);
-    margin-bottom:1.5rem;
+  .gate-box p{
+    margin-top:1rem;
+    font-size:clamp(1rem,1.9vw,1.22rem);
+    color:rgba(255,255,255,.86);
+    max-width:540px;
     line-height:1.45;
+    text-shadow:0 2px 14px rgba(0,0,0,.85);
   }
-  .form-grid{
-    display:grid;
-    grid-template-columns:1fr 1fr;
-    gap:.95rem;
-  }
-  .form-field{display:flex;flex-direction:column;gap:.38rem}
-  .form-field.full{grid-column:1 / -1}
-  .form-field label{
-    font-size:.78rem;
-    font-weight:600;
-    color:rgba(255,255,255,.75);
-    letter-spacing:.02em;
-  }
-  .form-field input,
-  .form-field select{
-    width:100%;
-    background:rgba(24,24,32,.9);
-    border:1px solid rgba(255,255,255,.18);
-    border-radius:6px;
-    padding:.78rem .9rem;
-    font-size:.94rem;
-    color:#fff;
-    outline:none;
-    transition:border-color .2s,background .2s;
-  }
-  .form-field input:focus,
-  .form-field select:focus{
-    border-color:#3897f0;
-    background:rgba(30,30,40,.98);
-  }
-  .btn-continue{
-    width:100%;
-    margin-top:1.35rem;
-    background:var(--red);
-    color:#fff;
-    font-size:1.05rem;
-    font-weight:700;
-    padding:.92rem 1.4rem;
-    border-radius:6px;
+  .btn-google-start{
+    margin-top:1.85rem;
     display:inline-flex;
     align-items:center;
     justify-content:center;
-    gap:.5rem;
-    transition:background .2s,transform .12s;
+    gap:.8rem;
+    background:var(--red);
+    color:#fff;
+    border-radius:6px;
+    padding:.98rem 2.1rem;
+    font-size:clamp(1.02rem,1.9vw,1.24rem);
+    font-weight:700;
+    box-shadow:0 12px 34px rgba(229,9,20,.42);
+    transition:background .2s,transform .14s,box-shadow .2s;
   }
-  .btn-continue:hover{background:var(--red-hover)}
-  .btn-continue:active{transform:scale(.985)}
-  .btn-continue:disabled{opacity:.65;cursor:wait}
-  .form-status{
-    margin-top:.75rem;
-    font-size:.82rem;
-    color:#ff8a8a;
-    min-height:1.1em;
-    text-align:center;
+  .btn-google-start:hover{
+    background:var(--red-hover);
+    transform:translateY(-1px);
+    box-shadow:0 16px 40px rgba(229,9,20,.58);
+  }
+  .btn-google-start:active{transform:scale(.98)}
+  .btn-google-start:disabled{opacity:.68;cursor:wait}
+  .google-badge-box{
+    width:28px;height:28px;border-radius:4px;
+    background:#fff;
+    display:inline-flex;align-items:center;justify-content:center;
+    flex-shrink:0;
+  }
+  .auth-error{
+    margin-top:.9rem;
+    font-size:.86rem;
+    color:#ff9494;
+    min-height:1.2em;
   }
 
   /* INTRO VIDEO */
@@ -277,7 +297,7 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   }
   .app.active{display:block}
 
-  /* NETFLIX-STYLE BILLBOARD */
+  /* BILLBOARD */
   .billboard{
     position:relative;
     min-height:80vh;
@@ -406,7 +426,6 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   .row-arrow:hover{background:rgba(255,255,255,.22);transform:scale(1.06)}
   .row-arrow svg{width:16px;height:16px}
 
-  /* Desktop & Tablet: 5 columns fitted horizontally with smooth scroll animation */
   .tiles-grid{
     display:grid;
     grid-auto-flow:column;
@@ -420,7 +439,6 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   }
   .tiles-grid::-webkit-scrollbar{display:none}
 
-  /* Horizontal 16:9 Tile */
   .tile{
     position:relative;
     aspect-ratio:16 / 9;
@@ -498,15 +516,12 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
     text-overflow:ellipsis;
   }
 
-  /* Medium screens: 3 columns */
   @media (max-width:1180px){
     .tiles-grid{
       grid-auto-columns:calc((100% - 1.8rem) / 3);
     }
   }
-  /* Mobile view: strictly single tile column */
   @media (max-width:680px){
-    .form-grid{grid-template-columns:1fr}
     .row-controls{display:none}
     .tiles-grid{
       grid-auto-flow:row;
@@ -515,14 +530,114 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
       overflow-x:visible;
       gap:1rem;
     }
-    .tile{
-      aspect-ratio:16 / 9;
-    }
     .billboard{min-height:68vh}
     .billboard-content{padding:6.5rem 1.25rem 2.4rem}
+    .edit-hint{display:none}
   }
 
-  /* DETAIL MODAL / PAGE */
+  /* POST-SIGNUP EDIT PROFILE MODAL */
+  .profile-modal{
+    position:fixed;
+    inset:0;
+    z-index:350;
+    background:rgba(4,4,8,.84);
+    backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);
+    display:none;
+    align-items:center;
+    justify-content:center;
+    padding:1.25rem;
+  }
+  .profile-modal.show{display:flex}
+  .profile-card{
+    width:100%;
+    max-width:480px;
+    background:#111118;
+    border:1px solid rgba(255,255,255,.16);
+    border-radius:12px;
+    padding:1.85rem clamp(1.3rem,4vw,2.1rem);
+    box-shadow:0 28px 80px rgba(0,0,0,.9);
+  }
+  .profile-card-top{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:.35rem;
+  }
+  .profile-head{
+    display:flex;
+    align-items:center;
+    gap:.55rem;
+  }
+  .profile-head h2{
+    font-size:1.45rem;
+    font-weight:800;
+  }
+  .modal-close-x{
+    width:34px;height:34px;border-radius:50%;
+    background:rgba(255,255,255,.08);
+    display:inline-flex;align-items:center;justify-content:center;
+    font-size:1.1rem;
+  }
+  .modal-close-x:hover{background:rgba(255,255,255,.18)}
+  .profile-sub{
+    font-size:.88rem;
+    color:rgba(255,255,255,.68);
+    margin-bottom:1.3rem;
+  }
+  .form-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:.88rem;
+  }
+  @media (max-width:520px){.form-grid{grid-template-columns:1fr}}
+  .form-field{display:flex;flex-direction:column;gap:.35rem}
+  .form-field.full{grid-column:1 / -1}
+  .form-field label{
+    font-size:.77rem;
+    font-weight:600;
+    color:rgba(255,255,255,.75);
+  }
+  .form-field input,
+  .form-field select{
+    width:100%;
+    background:#191923;
+    border:1px solid rgba(255,255,255,.18);
+    border-radius:6px;
+    padding:.72rem .85rem;
+    font-size:.92rem;
+    color:#fff;
+    outline:none;
+  }
+  .form-field input:focus,
+  .form-field select:focus{
+    border-color:#1d9bf0;
+  }
+  .form-field input[readonly]{
+    opacity:.68;
+    cursor:not-allowed;
+  }
+  .btn-save-profile{
+    width:100%;
+    margin-top:1.25rem;
+    background:var(--red);
+    color:#fff;
+    font-size:1rem;
+    font-weight:700;
+    padding:.86rem 1.2rem;
+    border-radius:6px;
+    transition:background .2s;
+  }
+  .btn-save-profile:hover{background:var(--red-hover)}
+  .save-feedback{
+    margin-top:.65rem;
+    font-size:.82rem;
+    color:#58d68d;
+    text-align:center;
+    min-height:1.1em;
+  }
+
+  /* DETAIL OVERLAY */
   .detail-page{
     position:fixed;inset:0;z-index:220;overflow-y:auto;
     background:rgba(7,7,10,.96);
@@ -654,15 +769,16 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
     <img class="text" src="https://files.catbox.moe/u2loov.png" alt="KCNXFLIX">
   </div>
   <div class="topbar-right">
-    <div class="user-pill" id="userPill" style="display:none">
-      <span class="user-avatar-dot" id="userInitial">K</span>
+    <!-- CLICKABLE PROFILE PILL WITH BLUE CHECKMARK TO EDIT AFTER SIGNUP -->
+    <button class="user-pill" id="userPill" type="button" style="display:none" title="Edit Profile">
+      <span class="user-avatar-wrap" id="userAvatarWrap">K</span>
       <span id="userDisplayName">Member</span>
-      <!-- Verified Blue Checkmark -->
       <svg class="verified-tick" viewBox="0 0 24 24" aria-label="Verified">
         <path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/>
         <path fill="#ffffff" d="M10.54 16.2L6.8 12.46l1.41-1.42 2.33 2.33 5.25-5.25 1.42 1.41-6.67 6.67z"/>
       </svg>
-    </div>
+      <span class="edit-hint" data-i18n="editLabel">Edit</span>
+    </button>
 
     <div class="lang-wrap">
       <svg class="gt-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -675,67 +791,31 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
       </select>
     </div>
 
-    <button class="sign-out-btn" id="signOutBtn" style="display:none" data-i18n="signOut">Sign Out</button>
+    <button class="sign-out-btn" id="signOutBtn" type="button" style="display:none" data-i18n="signOut">Sign Out</button>
   </div>
 </header>
 
-<!-- FULL PROFILE FORM GATE -->
+<!-- DIRECT GOOGLE SIGNUP LANDING (NO FORM AT START) -->
 <main class="gate-screen" id="gateScreen">
-  <section class="profile-card">
-    <div class="profile-head">
-      <h1 data-i18n="formTitle">Create Your Profile</h1>
-      <svg class="verified-tick" style="width:22px;height:22px" viewBox="0 0 24 24" aria-label="Verified Badge">
-        <path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/>
-        <path fill="#ffffff" d="M10.54 16.2L6.8 12.46l1.41-1.42 2.33 2.33 5.25-5.25 1.42 1.41-6.67 6.67z"/>
-      </svg>
-    </div>
-    <p class="profile-sub" data-i18n="formSub">Complete your viewer details to activate your verified blue tick and enter KCNXFLIX.</p>
+  <div class="gate-box">
+    <img class="gate-emblem" src="https://files.catbox.moe/4u5ypw.png" alt="KCNXFLIX">
+    <h1 data-i18n="heroHeadline">Unlimited movies, shows, and more</h1>
+    <p data-i18n="heroSub">Watch anywhere. Sign in with your Google account to unlock instant access and your verified profile.</p>
 
-    <form id="profileForm" autocomplete="on">
-      <div class="form-grid">
-        <div class="form-field full">
-          <label for="profName" data-i18n="lblName">Full Name</label>
-          <input id="profName" name="fullName" type="text" required placeholder="Enter your full name">
-        </div>
+    <button class="btn-google-start" id="googleStartBtn" type="button">
+      <span class="google-badge-box" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 48 48">
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+        </svg>
+      </span>
+      <span data-i18n="googleBtn">Get Started with Google</span>
+    </button>
 
-        <div class="form-field">
-          <label for="profHandle" data-i18n="lblHandle">Username</label>
-          <input id="profHandle" name="username" type="text" required placeholder="@username">
-        </div>
-
-        <div class="form-field">
-          <label for="profAge" data-i18n="lblAge">Age</label>
-          <input id="profAge" name="age" type="number" min="10" max="110" required placeholder="18">
-        </div>
-
-        <div class="form-field full">
-          <label for="profEmail" data-i18n="lblEmail">Email Address</label>
-          <input id="profEmail" name="email" type="email" required placeholder="you@example.com">
-        </div>
-
-        <div class="form-field">
-          <label for="profRegion" data-i18n="lblRegion">State / Region</label>
-          <input id="profRegion" name="region" type="text" required placeholder="Assam, India">
-        </div>
-
-        <div class="form-field">
-          <label for="profGenre" data-i18n="lblGenre">Favorite Genre</label>
-          <select id="profGenre" name="genre">
-            <option value="Action & Thriller">Action &amp; Thriller</option>
-            <option value="Drama & Biography">Drama &amp; Biography</option>
-            <option value="Sci-Fi & Adventure">Sci-Fi &amp; Adventure</option>
-            <option value="Mythological & Devotional">Mythological &amp; Devotional</option>
-          </select>
-        </div>
-      </div>
-
-      <button class="btn-continue" id="continueBtn" type="submit">
-        <span data-i18n="btnContinue">Continue</span>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path fill="currentColor" d="m15.586 12-7.293 7.293 1.414 1.414 8-8a1 1 0 0 0 0-1.414l-8-8-1.414 1.414z"/></svg>
-      </button>
-      <div class="form-status" id="formStatus"></div>
-    </form>
-  </section>
+    <div class="auth-error" id="authError"></div>
+  </div>
 </main>
 
 <!-- INTRO VIDEO -->
@@ -813,6 +893,65 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   </div>
 </div>
 
+<!-- EDIT PROFILE MODAL (OPENED BY USER AFTER GOOGLE SIGNUP) -->
+<div class="profile-modal" id="profileModal" aria-hidden="true">
+  <div class="profile-card">
+    <div class="profile-card-top">
+      <div class="profile-head">
+        <h2 data-i18n="editProfileTitle">Edit Profile</h2>
+        <svg class="verified-tick" style="width:21px;height:21px" viewBox="0 0 24 24" aria-label="Verified Badge">
+          <path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/>
+          <path fill="#ffffff" d="M10.54 16.2L6.8 12.46l1.41-1.42 2.33 2.33 5.25-5.25 1.42 1.41-6.67 6.67z"/>
+        </svg>
+      </div>
+      <button class="modal-close-x" id="closeProfileModal" type="button" aria-label="Close">✕</button>
+    </div>
+    <p class="profile-sub" data-i18n="editProfileSub">Update your verified KCNXFLIX profile details saved to Firestore and local storage.</p>
+
+    <form id="editProfileForm">
+      <div class="form-grid">
+        <div class="form-field full">
+          <label for="editName" data-i18n="lblName">Display Name</label>
+          <input id="editName" type="text" required>
+        </div>
+
+        <div class="form-field">
+          <label for="editHandle" data-i18n="lblHandle">Username</label>
+          <input id="editHandle" type="text" placeholder="@username">
+        </div>
+
+        <div class="form-field">
+          <label for="editAge" data-i18n="lblAge">Age</label>
+          <input id="editAge" type="number" min="10" max="110" placeholder="18">
+        </div>
+
+        <div class="form-field full">
+          <label for="editEmail" data-i18n="lblEmail">Google Email</label>
+          <input id="editEmail" type="email" readonly>
+        </div>
+
+        <div class="form-field">
+          <label for="editRegion" data-i18n="lblRegion">State / Region</label>
+          <input id="editRegion" type="text" placeholder="Assam, India">
+        </div>
+
+        <div class="form-field">
+          <label for="editGenre" data-i18n="lblGenre">Favorite Genre</label>
+          <select id="editGenre">
+            <option value="Action & Thriller">Action &amp; Thriller</option>
+            <option value="Drama & Biography">Drama &amp; Biography</option>
+            <option value="Sci-Fi & Adventure">Sci-Fi &amp; Adventure</option>
+            <option value="Mythological & Devotional">Mythological &amp; Devotional</option>
+          </select>
+        </div>
+      </div>
+
+      <button class="btn-save-profile" id="saveProfileBtn" type="submit" data-i18n="saveBtn">Save Changes</button>
+      <div class="save-feedback" id="saveFeedback"></div>
+    </form>
+  </div>
+</div>
+
 <!-- MUX PLAYER MODAL -->
 <div class="mux-modal" id="muxModal" aria-hidden="true">
   <button class="mux-close" id="muxClose" type="button" aria-label="Close player">
@@ -836,7 +975,7 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   "use strict";
 
   /* ============================================================
-     RGB FLOW CANVAS (Diagonal RGB light rays + flowing spectrum waves & particles)
+     RGB FLOW CANVAS
      ============================================================ */
   (function initRgbFlow(){
     var canvas = document.getElementById("rgbFlowCanvas");
@@ -884,7 +1023,6 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
 
       ctx.globalCompositeOperation = "lighter";
 
-      /* Diagonal parallel RGB light streaks (Image 1 aesthetic) */
       ctx.save();
       ctx.translate(w * 0.55, h * 0.52);
       ctx.rotate(-Math.PI / 4);
@@ -904,7 +1042,6 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
       }
       ctx.restore();
 
-      /* Flowing curved RGB ribbon waves & luminous particles (Image 2 aesthetic) */
       for (var r = 0; r < 2; r++){
         ctx.beginPath();
         var yBase = r === 0 ? h * 0.22 : h * 0.76;
@@ -948,7 +1085,7 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   })();
 
   /* ============================================================
-     INDEXEDDB STORAGE LAYER (Local Movie Cache + User Profile)
+     INDEXEDDB STORAGE LAYER
      ============================================================ */
   var KcnxIDB = (function(){
     var DB_NAME = "kcnxflix_local_store";
@@ -1015,15 +1152,19 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
      ============================================================ */
   var I18N = {
     en: {
-      formTitle: "Create Your Profile",
-      formSub: "Complete your viewer details to activate your verified blue tick and enter KCNXFLIX.",
-      lblName: "Full Name",
+      heroHeadline: "Unlimited movies, shows, and more",
+      heroSub: "Watch anywhere. Sign in with your Google account to unlock instant access and your verified profile.",
+      googleBtn: "Get Started with Google",
+      editLabel: "Edit",
+      editProfileTitle: "Edit Profile",
+      editProfileSub: "Update your verified KCNXFLIX profile details saved to Firestore and local storage.",
+      lblName: "Display Name",
       lblHandle: "Username",
       lblAge: "Age",
-      lblEmail: "Email Address",
+      lblEmail: "Google Email",
       lblRegion: "State / Region",
       lblGenre: "Favorite Genre",
-      btnContinue: "Continue",
+      saveBtn: "Save Changes",
       signOut: "Sign Out",
       play: "Play",
       moreInfo: "More Info",
@@ -1039,15 +1180,19 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
       row5: "Top Rated on IMDb"
     },
     hi: {
-      formTitle: "अपनी प्रोफ़ाइल बनाएँ",
-      formSub: "अपना सत्यापित ब्लू टिक सक्रिय करने और KCNXFLIX में प्रवेश करने के लिए विवरण भरें।",
-      lblName: "पूरा नाम",
+      heroHeadline: "असीमित फिल्में, शोज़ और बहुत कुछ",
+      heroSub: "कहीं भी देखें। त्वरित प्रवेश और अपनी सत्यापित प्रोफ़ाइल के लिए Google से साइन इन करें।",
+      googleBtn: "Google के साथ शुरू करें",
+      editLabel: "संपादित करें",
+      editProfileTitle: "प्रोफ़ाइल संपादित करें",
+      editProfileSub: "Firestore और लोकल स्टोरेज में सहेजी गई अपनी सत्यापित प्रोफ़ाइल जानकारी अपडेट करें।",
+      lblName: "नाम",
       lblHandle: "यूज़रनेम",
       lblAge: "आयु",
-      lblEmail: "ईमेल पता",
+      lblEmail: "Google ईमेल",
       lblRegion: "राज्य / क्षेत्र",
       lblGenre: "पसंदीदा श्रेणी",
-      btnContinue: "आगे बढ़ें",
+      saveBtn: "परिवर्तन सहेजें",
       signOut: "साइन आउट",
       play: "चलाएँ",
       moreInfo: "अधिक जानकारी",
@@ -1299,7 +1444,6 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
     }
   ];
 
-  /* Attach Mux fallback frame & cache movie catalog into IndexedDB */
   MOVIES.forEach(function(m){
     m.backdropFrame = muxBackdrop(m.playbackId);
     KcnxIDB.put("movies", {
@@ -1314,29 +1458,40 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   });
 
   /* ============================================================
-     AUTH & PROFILE ONBOARDING FLOW
+     GOOGLE SIGNUP + POST-LOGIN PROFILE EDITOR
      ============================================================ */
   var gateScreen = document.getElementById("gateScreen");
   var app = document.getElementById("app");
   var intro = document.getElementById("intro");
   var introVideo = document.getElementById("introVideo");
-  var profileForm = document.getElementById("profileForm");
-  var continueBtn = document.getElementById("continueBtn");
-  var formStatus = document.getElementById("formStatus");
+  var googleStartBtn = document.getElementById("googleStartBtn");
+  var authError = document.getElementById("authError");
   var userPill = document.getElementById("userPill");
-  var userInitial = document.getElementById("userInitial");
+  var userAvatarWrap = document.getElementById("userAvatarWrap");
   var userDisplayName = document.getElementById("userDisplayName");
   var signOutBtn = document.getElementById("signOutBtn");
 
+  var profileModal = document.getElementById("profileModal");
+  var closeProfileModal = document.getElementById("closeProfileModal");
+  var editProfileForm = document.getElementById("editProfileForm");
+  var saveProfileBtn = document.getElementById("saveProfileBtn");
+  var saveFeedback = document.getElementById("saveFeedback");
+
   var introTimer = null;
+  var currentUser = null;
   var activeProfile = null;
+  var freshLogin = false;
 
   function applyUserHeader(profile){
     if (!profile) return;
     activeProfile = profile;
     var cleanName = (profile.fullName || "Member").trim();
-    userInitial.textContent = cleanName.charAt(0).toUpperCase();
     userDisplayName.textContent = cleanName;
+    if (profile.photoURL){
+      userAvatarWrap.innerHTML = '<img src="' + profile.photoURL + '" alt="" referrerpolicy="no-referrer">';
+    } else {
+      userAvatarWrap.textContent = cleanName.charAt(0).toUpperCase();
+    }
     userPill.style.display = "inline-flex";
     signOutBtn.style.display = "inline-block";
   }
@@ -1371,74 +1526,130 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   }
   introVideo.addEventListener("error", enterCatalog);
 
-  /* Check existing session in IndexedDB & Firestore */
+  window.kcnxCheckRedirect();
+
   window.kcnxAuth.onAuthStateChanged(async function(user){
     if (user){
-      var localProf = await KcnxIDB.get("profile", "current");
-      if (!localProf && window.kcnxLoadProfileFromFirestore){
+      currentUser = user;
+      var saved = await KcnxIDB.get("profile", user.uid);
+      if (!saved && window.kcnxLoadProfileFromFirestore){
         try{
-          localProf = await window.kcnxLoadProfileFromFirestore(user.uid);
-          if (localProf){
-            await KcnxIDB.put("profile", Object.assign({ id: "current", uid: user.uid }, localProf));
-          }
+          saved = await window.kcnxLoadProfileFromFirestore(user.uid);
         }catch(e){}
       }
-      if (localProf && localProf.fullName){
-        applyUserHeader(localProf);
-        if (!intro.classList.contains("show")){
-          enterCatalog();
-        }
-        return;
+      var defaultHandle = user.email ? "@" + user.email.split("@")[0] : "@member";
+      var mergedProfile = {
+        id: user.uid,
+        uid: user.uid,
+        fullName: (saved && saved.fullName) || user.displayName || "Member",
+        username: (saved && saved.username) || defaultHandle,
+        age: (saved && saved.age) || "",
+        email: user.email || (saved && saved.email) || "",
+        photoURL: user.photoURL || (saved && saved.photoURL) || "",
+        region: (saved && saved.region) || "",
+        favoriteGenre: (saved && saved.favoriteGenre) || "Action & Thriller",
+        verified: true
+      };
+
+      await KcnxIDB.put("profile", mergedProfile);
+      try{
+        await window.kcnxSaveProfileToFirestore(user.uid, mergedProfile);
+      }catch(e){}
+
+      applyUserHeader(mergedProfile);
+      if (freshLogin){
+        freshLogin = false;
+        startIntroThenCatalog();
+      } else if (!intro.classList.contains("show")){
+        enterCatalog();
       }
+    } else {
+      currentUser = null;
+      activeProfile = null;
+      gateScreen.style.display = "flex";
+      app.classList.remove("active");
+      userPill.style.display = "none";
+      signOutBtn.style.display = "none";
     }
-    gateScreen.style.display = "flex";
-    app.classList.remove("active");
-    userPill.style.display = "none";
-    signOutBtn.style.display = "none";
   });
 
-  profileForm.addEventListener("submit", async function(e){
-    e.preventDefault();
-    formStatus.textContent = "";
-    continueBtn.disabled = true;
-
-    var profileData = {
-      fullName: document.getElementById("profName").value.trim(),
-      username: document.getElementById("profHandle").value.trim(),
-      age: Number(document.getElementById("profAge").value),
-      email: document.getElementById("profEmail").value.trim(),
-      region: document.getElementById("profRegion").value.trim(),
-      favoriteGenre: document.getElementById("profGenre").value,
-      verified: true
-    };
-
+  googleStartBtn.addEventListener("click", async function(){
+    authError.textContent = "";
+    googleStartBtn.disabled = true;
+    freshLogin = true;
     try{
-      var cred = await window.kcnxSignIn();
-      var uid = cred.user.uid;
-      await KcnxIDB.put("profile", Object.assign({ id: "current", uid: uid }, profileData));
-      await window.kcnxSaveProfileToFirestore(uid, profileData);
-      applyUserHeader(profileData);
-      startIntroThenCatalog();
+      await window.kcnxSignInWithGoogle();
     }catch(err){
-      console.error(err);
-      await KcnxIDB.put("profile", Object.assign({ id: "current", uid: "local" }, profileData));
-      applyUserHeader(profileData);
-      startIntroThenCatalog();
+      freshLogin = false;
+      authError.textContent = err && err.message ? err.message : "Google Sign-In could not complete.";
     }finally{
-      continueBtn.disabled = false;
+      googleStartBtn.disabled = false;
     }
   });
 
   signOutBtn.addEventListener("click", async function(){
-    await KcnxIDB.clear("profile");
+    if (currentUser) await KcnxIDB.clear("profile");
     await window.kcnxSignOut();
     window.location.reload();
+  });
+
+  /* Post-signup Edit Profile Modal */
+  userPill.addEventListener("click", function(){
+    if (!activeProfile) return;
+    document.getElementById("editName").value = activeProfile.fullName || "";
+    document.getElementById("editHandle").value = activeProfile.username || "";
+    document.getElementById("editAge").value = activeProfile.age || "";
+    document.getElementById("editEmail").value = activeProfile.email || "";
+    document.getElementById("editRegion").value = activeProfile.region || "";
+    document.getElementById("editGenre").value = activeProfile.favoriteGenre || "Action & Thriller";
+    saveFeedback.textContent = "";
+    profileModal.classList.add("show");
+    profileModal.setAttribute("aria-hidden", "false");
+    document.body.classList.add("locked");
+  });
+
+  function hideProfileEditor(){
+    profileModal.classList.remove("show");
+    profileModal.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("locked");
+  }
+  closeProfileModal.addEventListener("click", hideProfileEditor);
+  profileModal.addEventListener("click", function(e){
+    if (e.target === profileModal) hideProfileEditor();
+  });
+
+  editProfileForm.addEventListener("submit", async function(e){
+    e.preventDefault();
+    if (!currentUser) return;
+    saveProfileBtn.disabled = true;
+    saveFeedback.textContent = "";
+
+    var updated = Object.assign({}, activeProfile, {
+      id: currentUser.uid,
+      uid: currentUser.uid,
+      fullName: document.getElementById("editName").value.trim(),
+      username: document.getElementById("editHandle").value.trim(),
+      age: document.getElementById("editAge").value ? Number(document.getElementById("editAge").value) : "",
+      region: document.getElementById("editRegion").value.trim(),
+      favoriteGenre: document.getElementById("editGenre").value,
+      verified: true
+    });
+
+    await KcnxIDB.put("profile", updated);
+    try{
+      await window.kcnxSaveProfileToFirestore(currentUser.uid, updated);
+    }catch(err){}
+
+    applyUserHeader(updated);
+    saveFeedback.textContent = "Profile updated.";
+    saveProfileBtn.disabled = false;
+    setTimeout(hideProfileEditor, 650);
   });
 
   /* ============================================================
      BILLBOARD
      ============================================================ */
-  var FEATURED = MOVIES[3]; /* Dhurandhar 2: The Revenge */
+  var FEATURED = MOVIES[3];
   var billboardBackdrop = document.getElementById("billboardBackdrop");
   var billboardTitle = document.getElementById("billboardTitle");
   var billboardMeta = document.getElementById("billboardMeta");
@@ -1603,7 +1814,7 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   }
 
   /* ============================================================
-     DETAIL OVERLAY WITH ACCURATE CAST & CREW
+     DETAIL OVERLAY
      ============================================================ */
   var detailPage = document.getElementById("detailPage");
   var detailBackdrop = document.getElementById("detailBackdrop");
@@ -1758,6 +1969,7 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   document.addEventListener("keydown", function(e){
     if (e.key === "Escape"){
       if (muxModal.classList.contains("show")) closeMuxPlayer();
+      else if (profileModal.classList.contains("show")) hideProfileEditor();
       else if (detailPage.classList.contains("show")) closeDetail();
     }
   });
