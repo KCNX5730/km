@@ -10,13 +10,14 @@
 <link rel="apple-touch-icon" href="https://files.catbox.moe/4u5ypw.png">
 <link rel="manifest" href='data:application/manifest+json,{"name":"KCNXFLIX","short_name":"KCNXFLIX","start_url":"/","display":"standalone","background_color":"%23000000","theme_color":"%23e2262c","icons":[{"src":"https://files.catbox.moe/4u5ypw.png","sizes":"512x512","type":"image/png","purpose":"any"}]}'>
 
-<!-- Preload player badges -->
+<!-- Preload Dolby badge -->
 <link rel="preload" as="image" href="https://files.catbox.moe/qf1k7o.webp">
-<link rel="preload" as="image" href="https://files.catbox.moe/0otwze.jpg">
-<link rel="preload" as="image" href="https://files.catbox.moe/aixcws.png">
 
+<!-- Firebase SDK with Auth -->
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
 const firebaseConfig = {
   apiKey: "AIzaSyDZW2thbHNWMpm1FAbW1-sbx911QOQZq8k",
   authDomain: "kcnxflix-india.firebaseapp.com",
@@ -25,7 +26,14 @@ const firebaseConfig = {
   messagingSenderId: "763969371043",
   appId: "1:763969371043:web:f205e15b2c1b000b30b816"
 };
-window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+
+// Expose auth methods globally for the main script
+window.kcnxAuth = auth;
+window.kcnxSignIn = () => signInAnonymously(auth);
+window.kcnxSignOut = () => signOut(auth);
 </script>
 
 <style>
@@ -61,6 +69,7 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
   .logo{display:flex;align-items:center;gap:.7rem}
   .logo img.main{width:clamp(36px,5vw,50px);height:auto}
   .logo img.text{height:clamp(30px,4.4vw,42px);width:auto}
+  
   .lang-wrap{position:relative;display:inline-flex;align-items:center}
   .lang-select{
     appearance:none;-webkit-appearance:none;
@@ -135,6 +144,13 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
   .topbar.scrolled{background:rgba(8,8,12,.95);padding:.7rem clamp(1rem,4vw,3.5rem)}
   .topbar .logo img.main{width:clamp(32px,4.4vw,44px)}
   .topbar .logo img.text{height:clamp(26px,3.6vw,36px)}
+  
+  .topbar-right{display:flex;align-items:center;gap:1rem}
+  .sign-out-btn{
+    font-size:.85rem;font-weight:600;color:rgba(255,255,255,.65);
+    transition:color .15s;padding:.4rem .6rem;
+  }
+  .sign-out-btn:hover{color:#fff}
 
   /* Billboard */
   .billboard{
@@ -301,7 +317,7 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
   .detail-back-btn svg{width:16px;height:16px}
 
   /* ============================================================
-     MUX PLAYER MODAL — with Dolby / 4K / FHD badges overlay
+     MUX PLAYER MODAL — with Dolby Audio badge overlay
      ============================================================ */
   .mux-modal{
     position:fixed;inset:0;z-index:500;background:#000;
@@ -324,15 +340,14 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
   .mux-close:hover{background:rgba(60,60,65,.95);transform:scale(1.06)}
   .mux-close svg{width:20px;height:20px}
 
-  /* Player badges: Dolby Audio + 4K / FHD — bottom-right */
+  /* Player badges: Dolby Audio — bottom-right */
   .player-badges{
     position:absolute;
     right:1.2rem;
-    bottom:4rem;          /* sits above Mux control bar, near bottom-right corner */
+    bottom:4rem;
     z-index:5;
     display:flex;
     align-items:center;
-    gap:.55rem;
     pointer-events:none;
     opacity:0;
     transform:translateY(10px);
@@ -342,24 +357,20 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
     opacity:1;
     transform:translateY(0);
   }
-  .player-badges .badge-icon{
+  .player-badges .dolby-badge{
     height:32px;
     width:auto;
     object-fit:contain;
     filter:drop-shadow(0 2px 10px rgba(0,0,0,.8));
   }
-  .player-badges .dolby-badge{height:28px}
-  .player-badges .quality-badge{height:36px}
 
   @media (max-width:860px){
     .detail-body{grid-template-columns:1fr;gap:1.5rem}
     .card{width:clamp(220px,55vw,300px)}
     .billboard-content{padding:6rem 1.25rem 3rem}
     .row-section{margin-top:-2rem}
-    .player-badges{right:.8rem;bottom:3.5rem;gap:.4rem}
-    .player-badges .badge-icon{height:26px}
-    .player-badges .dolby-badge{height:22px}
-    .player-badges .quality-badge{height:30px}
+    .player-badges{right:.8rem;bottom:3.5rem}
+    .player-badges .dolby-badge{height:26px}
   }
 </style>
 </head>
@@ -405,11 +416,14 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
       <img class="main" src="https://files.catbox.moe/4u5ypw.png" alt="KCNXFLIX">
       <img class="text" src="https://files.catbox.moe/u2loov.png" alt="KCNXFLIX">
     </div>
-    <div class="lang-wrap">
-      <select class="lang-select" data-lang-select aria-label="Language">
-        <option value="en" selected>English</option>
-        <option value="hi">हिन्दी</option>
-      </select>
+    <div class="topbar-right">
+      <button class="sign-out-btn" id="signOutBtn">Sign Out</button>
+      <div class="lang-wrap">
+        <select class="lang-select" data-lang-select aria-label="Language">
+          <option value="en" selected>English</option>
+          <option value="hi">हिन्दी</option>
+        </select>
+      </div>
     </div>
   </div>
 
@@ -502,12 +516,11 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
     allowfullscreen
     title="Movie player"></iframe>
 
-  <!-- Dolby + 4K/FHD badges, appear for 5s on player open -->
+  <!-- Dolby Audio badge only -->
   <div class="player-badges" id="playerBadges" aria-hidden="true">
-    <img class="badge-icon dolby-badge"
+    <img class="dolby-badge"
          src="https://files.catbox.moe/qf1k7o.webp"
          alt="Dolby Audio">
-    <img class="badge-icon quality-badge" id="qualityBadge" src="" alt="">
   </div>
 </div>
 
@@ -583,7 +596,6 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
     {
       id: "movie1",
       playbackId: "GQNt43pXVCZwfoDKWfskoZO49uiaXGmUMzUwJ2qfZLc",
-      quality: "4k",
       title: { en: "Ranabaali", hi: "रणबाली" },
       meta: { en: "2024 · U/A 16+ · 2h 12m · Action", hi: "2024 · U/A 16+ · 2घं 12मि · एक्शन" },
       synopsis: {
@@ -602,7 +614,6 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
     {
       id: "movie2",
       playbackId: "nGjzpY2xyH4upcctOiYcCi1mIdeUES7gm005vkARezvY",
-      quality: "4k",
       title: { en: "418", hi: "418" },
       meta: { en: "2025 · U/A 13+ · 1h 58m · Thriller", hi: "2025 · U/A 13+ · 1घं 58मि · थ्रिलर" },
       synopsis: {
@@ -621,7 +632,6 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
     {
       id: "movie3",
       playbackId: "3gQlJ8WdCI397fh9ddDjJ01f16TNFixtDJccULfeC2eQ",
-      quality: "4k",
       title: { en: "Coolie", hi: "कुली" },
       meta: { en: "2024 · U/A 13+ · 2h 05m · Drama", hi: "2024 · U/A 13+ · 2घं 05मि · ड्रामा" },
       synopsis: {
@@ -639,7 +649,6 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
     {
       id: "movie4",
       playbackId: "wxRk4XxOPIgkptGhxa302GXICyDw2DS02beHLW2302apB00",
-      quality: "4k",
       title: { en: "Dhurandhar 2 – The Revenge", hi: "धुरंधर 2 – द रिवेंज" },
       meta: { en: "2025 · U/A 16+ · 2h 24m · Action", hi: "2025 · U/A 16+ · 2घं 24मि · एक्शन" },
       synopsis: {
@@ -658,7 +667,6 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
     {
       id: "movie5",
       playbackId: "ONJQcGA3CoeaknJun00vcEmFWk23019SU5ndAuRyFslOo",
-      quality: "4k",
       title: { en: "Mission Mangal", hi: "मिशन मंगल" },
       meta: { en: "2019 · U/A 13+ · 2h 10m · Drama", hi: "2019 · U/A 13+ · 2घं 10मि · ड्रामा" },
       synopsis: {
@@ -677,7 +685,6 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
     {
       id: "movie6",
       playbackId: "KrtJUEZDpveAjn9cXZPay9mPXEcLlFh1eLec579Zme8",
-      quality: "4k",
       title: { en: "12th Fail", hi: "12वीं फेल" },
       meta: { en: "2023 · U/A 13+ · 2h 27m · Drama · Biography", hi: "2023 · U/A 13+ · 2घं 27मि · ड्रामा · बायोग्राफी" },
       synopsis: {
@@ -695,27 +702,7 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
     },
     {
       id: "movie7",
-      playbackId: "027mKnMVFDV00dG1RM00I7TaLr802Qrzee9017l3vepIpM68",
-      quality: "4k",
-      title: { en: "Hanuman Ansh", hi: "हनुमान अंश" },
-      meta: { en: "2025 · U/A 13+ · 2h 15m · Animation · Mythological", hi: "2025 · U/A 13+ · 2घं 15मि · एनिमेशन · पौराणिक" },
-      synopsis: {
-        en: "A divine fragment of Lord Hanuman descends to earth to protect the innocent and battle the darkness of a new age.",
-        hi: "भगवान हनुमान का एक दिव्य अंश धरती पर अवतरित होता है — निर्दोषों की रक्षा करने और नए युग के अंधकार से लड़ने के लिए।"
-      },
-      director: ["Charuvi Agrawal"],
-      cast: [
-        { n: "Voice Cast", r: "Hanuman" },
-        { n: "Voice Cast", r: "Ram" },
-        { n: "Voice Cast", r: "Sita" }
-      ],
-      details: ["4K Ultra", "Dolby Atmos", "Hindi · Telugu"],
-      badge: "Animation"
-    },
-    {
-      id: "movie8",
-      playbackId: "JRaFo02h02sM00yHgszJhIRD2eXUED4jZCl7C7VcJl00Qko",
-      quality: "4k",
+      playbackId: "OMQdXrxim9b5w81ZhgEWsKukULQeQnSpDr4kgdwkeyg",
       title: { en: "Spider-Man: Brand New Day", hi: "स्पाइडर-मैन: ब्रांड न्यू डे" },
       meta: { en: "2026 · U/A 13+ · 2h 15m · Action · Sci-Fi", hi: "2026 · U/A 13+ · 2घं 15मि · एक्शन · साइ-फाई" },
       synopsis: {
@@ -730,6 +717,24 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
       ],
       details: ["4K Ultra", "Dolby Atmos", "English · Hindi"],
       badge: "Coming Soon"
+    },
+    {
+      id: "movie8",
+      playbackId: "027mKnMVFDV00dG1RM00I7TaLr802Qrzee9017l3vepIpM68",
+      title: { en: "Hanuman Ansh", hi: "हनुमान अंश" },
+      meta: { en: "2025 · U/A 13+ · 2h 15m · Animation · Mythological", hi: "2025 · U/A 13+ · 2घं 15मि · एनिमेशन · पौराणिक" },
+      synopsis: {
+        en: "A divine fragment of Lord Hanuman descends to earth to protect the innocent and battle the darkness of a new age.",
+        hi: "भगवान हनुमान का एक दिव्य अंश धरती पर अवतरित होता है — निर्दोषों की रक्षा करने और नए युग के अंधकार से लड़ने के लिए।"
+      },
+      director: ["Charuvi Agrawal"],
+      cast: [
+        { n: "Voice Cast", r: "Hanuman" },
+        { n: "Voice Cast", r: "Ram" },
+        { n: "Voice Cast", r: "Sita" }
+      ],
+      details: ["4K Ultra", "Dolby Atmos", "Hindi · Telugu"],
+      badge: "Animation"
     }
   ];
 
@@ -748,16 +753,18 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
   ];
 
   /* ============================================================
-     GET STARTED / INTRO
+     AUTHENTICATION & VIEW MANAGEMENT
      ============================================================ */
   var getstarted = document.getElementById("getstarted");
+  var app = document.getElementById("app");
   var intro = document.getElementById("intro");
   var introVideo = document.getElementById("introVideo");
-  var app = document.getElementById("app");
   var getStartedBtn = document.getElementById("getStartedBtn");
+  var signOutBtn = document.getElementById("signOutBtn");
 
   var introTimer = null, introStarted = false;
 
+  // Show the main app (skip login & intro)
   function showApp(){
     if (introTimer){ clearTimeout(introTimer); introTimer = null; }
     try{ introVideo.pause(); }catch(e){}
@@ -766,8 +773,26 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
     getstarted.style.display = "none";
     app.classList.add("active");
     document.body.classList.remove("locked");
-    window.scrollTo(0,0);
   }
+
+  // Watch for Firebase Auth state
+  window.kcnxAuth.onAuthStateChanged(function(user){
+    if (user) {
+      // User is signed in (either just now or from previous session)
+      if (intro.classList.contains("show")) {
+        // If the intro is currently playing, let it finish before showing the app
+        introVideo.addEventListener("ended", showApp, { once: true });
+      } else {
+        // Direct entry (already logged in)
+        showApp();
+      }
+    } else {
+      // User is signed out
+      getstarted.style.display = "block";
+      app.classList.remove("active");
+      document.body.classList.remove("locked");
+    }
+  });
 
   function playIntro(){
     intro.classList.add("show");
@@ -783,13 +808,29 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
     });
     introTimer = setTimeout(showApp, 30000);
   }
-  introVideo.addEventListener("ended", showApp);
-  introVideo.addEventListener("error", showApp);
-  introVideo.addEventListener("playing", function(){ introStarted = true; });
 
   getStartedBtn.addEventListener("click", function(){
-    if (introStarted) return;
-    playIntro();
+    // Disable button to prevent double clicks
+    this.disabled = true;
+    this.style.opacity = "0.7";
+
+    // Sign in anonymously via Firebase, then play intro
+    window.kcnxSignIn().then(function(){
+      if (!introStarted) playIntro();
+    }).catch(function(err){
+      console.error("Auth error:", err);
+      // Fallback: still show the app if auth fails
+      showApp();
+    });
+  });
+
+  introVideo.addEventListener("playing", function(){ introStarted = true; });
+  introVideo.addEventListener("error", showApp);
+
+  signOutBtn.addEventListener("click", function(){
+    window.kcnxSignOut().then(function(){
+      window.location.reload();
+    });
   });
 
   /* ============================================================
@@ -870,14 +911,12 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
     rowPopular.innerHTML = "";
     rowTrending.innerHTML = "";
 
-    // Split movies evenly across two rows
     var half = Math.ceil(MOVIES.length / 2);
     MOVIES.forEach(function(m, i){
       if (i < half) rowPopular.appendChild(buildCard(m, i));
       else rowTrending.appendChild(buildCard(m, i));
     });
 
-    // Ensure trending has at least 3 cards for scroll feel
     if (rowTrending.children.length < 3){
       MOVIES.slice(0, 3).forEach(function(m, i){
         rowTrending.appendChild(buildCard(m, i));
@@ -990,33 +1029,17 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
   }, {passive:true});
 
   /* ============================================================
-     MUX PLAYER MODAL + BADGES
+     MUX PLAYER MODAL + DOLBY BADGE
      ============================================================ */
   var muxModal = document.getElementById("muxModal");
   var muxFrame = document.getElementById("muxFrame");
   var muxClose = document.getElementById("muxClose");
   var playerBadges = document.getElementById("playerBadges");
-  var qualityBadge = document.getElementById("qualityBadge");
 
   var badgesTimer = null;
 
-  var QUALITY_ICONS = {
-    "4k":   "https://files.catbox.moe/0otwze.jpg",
-    "1080": "https://files.catbox.moe/aixcws.png"
-  };
-  var QUALITY_ALTS = {
-    "4k":   "4K Ultra",
-    "1080": "1080p FHD"
-  };
-
-  function showBadges(movie){
-    // Pick the right quality badge (defaults to 4K)
-    var q = movie.quality === "1080" ? "1080" : "4k";
-    qualityBadge.src = QUALITY_ICONS[q];
-    qualityBadge.alt = QUALITY_ALTS[q];
-
+  function showBadges(){
     clearTimeout(badgesTimer);
-    // Force reflow so the transition always fires when re-opened
     playerBadges.classList.remove("show");
     void playerBadges.offsetWidth;
     playerBadges.classList.add("show");
@@ -1041,8 +1064,7 @@ window.__kcnxFirebaseApp = initializeApp(firebaseConfig);
     muxModal.setAttribute("aria-hidden","false");
     document.body.classList.add("locked");
 
-    // Show Dolby + 4K/FHD badges for 5 seconds
-    showBadges(movie);
+    showBadges();
   }
 
   function closeMuxPlayer(){
