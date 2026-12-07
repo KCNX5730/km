@@ -13,22 +13,8 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import {
-  getAuth,
-  GoogleAuthProvider,
-  signInWithPopup,
-  signInWithRedirect,
-  getRedirectResult,
-  onAuthStateChanged,
-  signOut
-} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import {
-  getFirestore,
-  doc,
-  setDoc,
-  getDoc,
-  serverTimestamp
-} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getAuth, signInAnonymously, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDZW2thbHNWMpm1FAbW1-sbx911QOQZq8k",
@@ -42,23 +28,10 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-const provider = new GoogleAuthProvider();
-provider.setCustomParameters({ prompt: "select_account" });
 
 window.kcnxAuth = auth;
 window.kcnxDb = db;
-window.kcnxSignInWithGoogle = async () => {
-  try {
-    return await signInWithPopup(auth, provider);
-  } catch (err) {
-    if (err && (err.code === "auth/popup-blocked" || err.code === "auth/cancelled-popup-request")) {
-      await signInWithRedirect(auth, provider);
-      return null;
-    }
-    throw err;
-  }
-};
-window.kcnxCheckRedirect = () => getRedirectResult(auth).catch(() => null);
+window.kcnxSignInAnon = () => signInAnonymously(auth);
 window.kcnxSignOut = () => signOut(auth);
 window.kcnxSaveProfileToFirestore = async (uid, data) => {
   await setDoc(doc(db, "users", uid), {
@@ -71,11 +44,13 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   const snap = await getDoc(doc(db, "users", uid));
   return snap.exists() ? snap.data() : null;
 };
+window.dispatchEvent(new Event("kcnx-firebase-ready"));
 </script>
 
 <style>
   :root{
     --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: "Cascadia Code", "Fira Code", Consolas, "Courier New", monospace;
     --red: #e50914;
     --red-hover: #f40612;
     --bg: #08080b;
@@ -145,7 +120,6 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
 
   .topbar-right{display:flex;align-items:center;gap:.75rem}
 
-  /* CLICKABLE USER PILL WITH BLUE TICK TO EDIT PROFILE */
   .user-pill{
     display:inline-flex;
     align-items:center;
@@ -165,13 +139,10 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   .user-avatar-wrap{
     width:26px;height:26px;border-radius:50%;
     overflow:hidden;
-    background:linear-gradient(135deg,#e50914,#ff7a18);
+    background:linear-gradient(135deg,#0078d4,#00b7c3);
     display:inline-flex;align-items:center;justify-content:center;
     font-size:.75rem;font-weight:800;color:#fff;
     flex-shrink:0;
-  }
-  .user-avatar-wrap img{
-    width:100%;height:100%;object-fit:cover;
   }
   .verified-tick{
     width:17px;height:17px;
@@ -205,7 +176,7 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   }
   .sign-out-btn:hover{background:rgba(255,255,255,.14);color:#fff}
 
-  /* GOOGLE SIGNUP LANDING (NO FORM AT START) */
+  /* SYNPTOR LOGIN LANDING */
   .gate-screen{
     position:relative;
     z-index:10;
@@ -244,39 +215,248 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
     line-height:1.45;
     text-shadow:0 2px 14px rgba(0,0,0,.85);
   }
-  .btn-google-start{
+  .btn-synptor-start{
     margin-top:1.85rem;
     display:inline-flex;
     align-items:center;
     justify-content:center;
     gap:.8rem;
-    background:var(--red);
+    background:linear-gradient(135deg,#0067b8,#0086f0);
     color:#fff;
+    border:1px solid rgba(120,200,255,.35);
     border-radius:6px;
-    padding:.98rem 2.1rem;
+    padding:.98rem 2.15rem;
     font-size:clamp(1.02rem,1.9vw,1.24rem);
     font-weight:700;
-    box-shadow:0 12px 34px rgba(229,9,20,.42);
+    box-shadow:0 12px 34px rgba(0,120,212,.45);
     transition:background .2s,transform .14s,box-shadow .2s;
   }
-  .btn-google-start:hover{
-    background:var(--red-hover);
+  .btn-synptor-start:hover{
+    background:linear-gradient(135deg,#0078d4,#1898ff);
     transform:translateY(-1px);
-    box-shadow:0 16px 40px rgba(229,9,20,.58);
+    box-shadow:0 16px 40px rgba(0,134,240,.6);
   }
-  .btn-google-start:active{transform:scale(.98)}
-  .btn-google-start:disabled{opacity:.68;cursor:wait}
-  .google-badge-box{
-    width:28px;height:28px;border-radius:4px;
-    background:#fff;
+  .btn-synptor-start:active{transform:scale(.98)}
+  .synptor-badge-box{
+    width:28px;height:28px;border-radius:5px;
+    background:rgba(255,255,255,.15);
     display:inline-flex;align-items:center;justify-content:center;
     flex-shrink:0;
   }
-  .auth-error{
-    margin-top:.9rem;
+
+  /* ============================================================
+     SYNPTOR WEB POPUP (LOGS + CODE STREAM + WINDOWS LOADER + PASSWORD)
+     ============================================================ */
+  .synptor-overlay{
+    position:fixed;
+    inset:0;
+    z-index:450;
+    background:rgba(3,4,8,.84);
+    backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
+    display:none;
+    align-items:center;
+    justify-content:center;
+    padding:1rem;
+  }
+  .synptor-overlay.show{display:flex}
+
+  .synptor-window{
+    width:100%;
+    max-width:560px;
+    background:#0c0f16;
+    border:1px solid rgba(72,168,255,.32);
+    border-radius:10px;
+    overflow:hidden;
+    box-shadow:0 28px 90px rgba(0,0,0,.92), 0 0 0 1px rgba(255,255,255,.04);
+    font-family:var(--sans);
+  }
+  .synptor-titlebar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:.68rem .95rem;
+    background:#131824;
+    border-bottom:1px solid rgba(255,255,255,.09);
+  }
+  .synptor-win-left{
+    display:flex;
+    align-items:center;
+    gap:.55rem;
+    font-size:.82rem;
+    font-weight:700;
+    color:#d8ecff;
+    letter-spacing:.02em;
+  }
+  .synptor-dot{
+    width:9px;height:9px;border-radius:50%;
+    background:#0091ff;
+    box-shadow:0 0 10px #0091ff;
+  }
+  .synptor-win-close{
+    width:28px;height:28px;border-radius:4px;
+    color:rgba(255,255,255,.72);
+    display:inline-flex;align-items:center;justify-content:center;
+    font-size:.95rem;
+    transition:background .15s,color .15s;
+  }
+  .synptor-win-close:hover{background:#e81123;color:#fff}
+
+  .synptor-body{
+    padding:1.2rem 1.25rem 1.35rem;
+    display:flex;
+    flex-direction:column;
+    gap:1rem;
+  }
+
+  /* Windows 11 Ring Loader + Checking Synptor Plan Banner */
+  .win-status-panel{
+    display:flex;
+    align-items:center;
+    gap:.95rem;
+    background:rgba(0,120,212,.1);
+    border:1px solid rgba(0,145,255,.25);
+    border-radius:8px;
+    padding:.85rem 1rem;
+  }
+  .win-ring-loader{
+    width:32px;
+    height:32px;
+    flex-shrink:0;
+    position:relative;
+  }
+  .win-ring-loader svg{
+    width:32px;
+    height:32px;
+    animation:winSpin 1.8s linear infinite;
+  }
+  .win-ring-loader circle{
+    fill:none;
+    stroke:#2899f5;
+    stroke-width:3.2;
+    stroke-linecap:round;
+    stroke-dasharray:1, 120;
+    stroke-dashoffset:0;
+    animation:winDash 1.4s ease-in-out infinite;
+  }
+  .win-ring-loader.done svg,
+  .win-ring-loader.done circle{
+    animation:none;
+  }
+  .win-ring-loader.done circle{
+    stroke:#2ecc71;
+    stroke-dasharray:90, 120;
+  }
+  .win-ring-loader.err circle{
+    stroke:#ff4d4f;
+    stroke-dasharray:90, 120;
+    animation:none;
+  }
+  @keyframes winSpin{
+    100%{transform:rotate(360deg)}
+  }
+  @keyframes winDash{
+    0%{stroke-dasharray:1, 120;stroke-dashoffset:0}
+    50%{stroke-dasharray:62, 120;stroke-dashoffset:-24}
+    100%{stroke-dasharray:1, 120;stroke-dashoffset:-88}
+  }
+
+  .win-status-text{
+    display:flex;
+    flex-direction:column;
+    gap:.18rem;
+  }
+  .win-status-title{
+    font-size:.96rem;
+    font-weight:700;
+    color:#fff;
+  }
+  .win-status-sub{
+    font-size:.78rem;
+    color:rgba(210,230,255,.72);
+    font-family:var(--mono);
+  }
+
+  /* Logs & Codes Terminal Box */
+  .synptor-terminal{
+    background:#06080c;
+    border:1px solid rgba(255,255,255,.12);
+    border-radius:7px;
+    padding:.75rem .85rem;
+    height:175px;
+    overflow-y:auto;
+    font-family:var(--mono);
+    font-size:.76rem;
+    line-height:1.52;
+    color:#9ad1ff;
+    scrollbar-width:thin;
+    scrollbar-color:#26344a transparent;
+  }
+  .synptor-terminal::-webkit-scrollbar{width:6px}
+  .synptor-terminal::-webkit-scrollbar-thumb{background:#26344a;border-radius:3px}
+  .log-line{
+    display:flex;
+    gap:.5rem;
+    word-break:break-word;
+  }
+  .log-ts{color:#58708f;flex-shrink:0}
+  .log-code{color:#7ee787}
+  .log-warn{color:#f5c518}
+  .log-err{color:#ff6b6b;font-weight:700}
+
+  /* Plan Password Prompt Box */
+  .synptor-auth-box{
+    display:none;
+    flex-direction:column;
+    gap:.65rem;
+    background:#111622;
+    border:1px solid rgba(255,255,255,.14);
+    border-radius:8px;
+    padding:.95rem 1rem;
+  }
+  .synptor-auth-box.show{display:flex}
+  .synptor-auth-box label{
     font-size:.86rem;
-    color:#ff9494;
-    min-height:1.2em;
+    font-weight:700;
+    color:#e6f2ff;
+  }
+  .synptor-input-row{
+    display:flex;
+    gap:.55rem;
+  }
+  .synptor-input-row input{
+    flex:1;
+    background:#070a10;
+    border:1px solid rgba(72,168,255,.42);
+    border-radius:6px;
+    padding:.68rem .85rem;
+    font-family:var(--mono);
+    font-size:.94rem;
+    color:#fff;
+    outline:none;
+  }
+  .synptor-input-row input:focus{
+    border-color:#40a9ff;
+    box-shadow:0 0 0 2px rgba(0,134,240,.25);
+  }
+  .synptor-verify-btn{
+    background:#0078d4;
+    color:#fff;
+    font-weight:700;
+    font-size:.88rem;
+    padding:.68rem 1.15rem;
+    border-radius:6px;
+    transition:background .15s;
+    flex-shrink:0;
+  }
+  .synptor-verify-btn:hover{background:#1890ff}
+  .synptor-verify-btn:disabled{opacity:.6;cursor:wait}
+  .synptor-error-msg{
+    font-family:var(--mono);
+    font-size:.82rem;
+    font-weight:700;
+    color:#ff5c5c;
+    min-height:1.1em;
   }
 
   /* INTRO VIDEO */
@@ -533,9 +713,10 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
     .billboard{min-height:68vh}
     .billboard-content{padding:6.5rem 1.25rem 2.4rem}
     .edit-hint{display:none}
+    .synptor-input-row{flex-direction:column}
   }
 
-  /* POST-SIGNUP EDIT PROFILE MODAL */
+  /* POST-LOGIN EDIT PROFILE MODAL */
   .profile-modal{
     position:fixed;
     inset:0;
@@ -769,10 +950,9 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
     <img class="text" src="https://files.catbox.moe/u2loov.png" alt="KCNXFLIX">
   </div>
   <div class="topbar-right">
-    <!-- CLICKABLE PROFILE PILL WITH BLUE CHECKMARK TO EDIT AFTER SIGNUP -->
     <button class="user-pill" id="userPill" type="button" style="display:none" title="Edit Profile">
-      <span class="user-avatar-wrap" id="userAvatarWrap">K</span>
-      <span id="userDisplayName">Member</span>
+      <span class="user-avatar-wrap" id="userAvatarWrap">S</span>
+      <span id="userDisplayName">Synptor Member</span>
       <svg class="verified-tick" viewBox="0 0 24 24" aria-label="Verified">
         <path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/>
         <path fill="#ffffff" d="M10.54 16.2L6.8 12.46l1.41-1.42 2.33 2.33 5.25-5.25 1.42 1.41-6.67 6.67z"/>
@@ -795,28 +975,63 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   </div>
 </header>
 
-<!-- DIRECT GOOGLE SIGNUP LANDING (NO FORM AT START) -->
+<!-- LOGIN WITH SYNPTOR LANDING -->
 <main class="gate-screen" id="gateScreen">
   <div class="gate-box">
     <img class="gate-emblem" src="https://files.catbox.moe/4u5ypw.png" alt="KCNXFLIX">
     <h1 data-i18n="heroHeadline">Unlimited movies, shows, and more</h1>
-    <p data-i18n="heroSub">Watch anywhere. Sign in with your Google account to unlock instant access and your verified profile.</p>
+    <p data-i18n="heroSub">Verify your Synptor Plan availability to unlock instant 4K streaming and your verified profile.</p>
 
-    <button class="btn-google-start" id="googleStartBtn" type="button">
-      <span class="google-badge-box" aria-hidden="true">
-        <svg width="18" height="18" viewBox="0 0 48 48">
-          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+    <button class="btn-synptor-start" id="synptorStartBtn" type="button">
+      <span class="synptor-badge-box" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+          <polyline points="2 17 12 22 22 17"/>
+          <polyline points="2 12 12 17 22 12"/>
         </svg>
       </span>
-      <span data-i18n="googleBtn">Get Started with Google</span>
+      <span data-i18n="synptorBtn">Login with Synptor</span>
     </button>
-
-    <div class="auth-error" id="authError"></div>
   </div>
 </main>
+
+<!-- SYNPTOR WEB POPUP (WINDOWS LOADER + LOGS + PLAN PASSWORD) -->
+<div class="synptor-overlay" id="synptorOverlay" aria-hidden="true">
+  <div class="synptor-window" role="dialog" aria-modal="true" aria-labelledby="synptorWinTitle">
+    <div class="synptor-titlebar">
+      <div class="synptor-win-left">
+        <span class="synptor-dot"></span>
+        <span id="synptorWinTitle">Synptor Plan Verification Client</span>
+      </div>
+      <button class="synptor-win-close" id="synptorCloseBtn" type="button" aria-label="Close">✕</button>
+    </div>
+
+    <div class="synptor-body">
+      <div class="win-status-panel">
+        <div class="win-ring-loader" id="winRingLoader">
+          <svg viewBox="0 0 36 36">
+            <circle cx="18" cy="18" r="14"/>
+          </svg>
+        </div>
+        <div class="win-status-text">
+          <div class="win-status-title" id="winStatusTitle">Checking Synptor Plan...</div>
+          <div class="win-status-sub" id="winStatusSub">SYNPTOR_NODE // HANDSHAKE_INIT</div>
+        </div>
+      </div>
+
+      <div class="synptor-terminal" id="synptorTerminal"></div>
+
+      <form class="synptor-auth-box" id="synptorPassForm" autocomplete="off">
+        <label for="synptorPassInput">Enter your plan password:</label>
+        <div class="synptor-input-row">
+          <input id="synptorPassInput" type="password" placeholder="••••••••••" required>
+          <button class="synptor-verify-btn" id="synptorVerifyBtn" type="submit">Verify Plan</button>
+        </div>
+        <div class="synptor-error-msg" id="synptorErrorMsg"></div>
+      </form>
+    </div>
+  </div>
+</div>
 
 <!-- INTRO VIDEO -->
 <div class="intro" id="intro" aria-hidden="true">
@@ -893,7 +1108,7 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   </div>
 </div>
 
-<!-- EDIT PROFILE MODAL (OPENED BY USER AFTER GOOGLE SIGNUP) -->
+<!-- EDIT PROFILE MODAL (OPENED BY USER AFTER LOGIN) -->
 <div class="profile-modal" id="profileModal" aria-hidden="true">
   <div class="profile-card">
     <div class="profile-card-top">
@@ -906,7 +1121,7 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
       </div>
       <button class="modal-close-x" id="closeProfileModal" type="button" aria-label="Close">✕</button>
     </div>
-    <p class="profile-sub" data-i18n="editProfileSub">Update your verified KCNXFLIX profile details saved to Firestore and local storage.</p>
+    <p class="profile-sub" data-i18n="editProfileSub">Update your verified Synptor profile details saved to Firestore and local storage.</p>
 
     <form id="editProfileForm">
       <div class="form-grid">
@@ -917,7 +1132,7 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
 
         <div class="form-field">
           <label for="editHandle" data-i18n="lblHandle">Username</label>
-          <input id="editHandle" type="text" placeholder="@username">
+          <input id="editHandle" type="text" placeholder="@synptor_user">
         </div>
 
         <div class="form-field">
@@ -926,8 +1141,8 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
         </div>
 
         <div class="form-field full">
-          <label for="editEmail" data-i18n="lblEmail">Google Email</label>
-          <input id="editEmail" type="email" readonly>
+          <label for="editPlan" data-i18n="lblPlan">Active Synptor Plan</label>
+          <input id="editPlan" type="text" readonly value="Synptor Ultra 4K Verified">
         </div>
 
         <div class="form-field">
@@ -1153,15 +1368,15 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   var I18N = {
     en: {
       heroHeadline: "Unlimited movies, shows, and more",
-      heroSub: "Watch anywhere. Sign in with your Google account to unlock instant access and your verified profile.",
-      googleBtn: "Get Started with Google",
+      heroSub: "Verify your Synptor Plan availability to unlock instant 4K streaming and your verified profile.",
+      synptorBtn: "Login with Synptor",
       editLabel: "Edit",
       editProfileTitle: "Edit Profile",
-      editProfileSub: "Update your verified KCNXFLIX profile details saved to Firestore and local storage.",
+      editProfileSub: "Update your verified Synptor profile details saved to Firestore and local storage.",
       lblName: "Display Name",
       lblHandle: "Username",
       lblAge: "Age",
-      lblEmail: "Google Email",
+      lblPlan: "Active Synptor Plan",
       lblRegion: "State / Region",
       lblGenre: "Favorite Genre",
       saveBtn: "Save Changes",
@@ -1181,15 +1396,15 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
     },
     hi: {
       heroHeadline: "असीमित फिल्में, शोज़ और बहुत कुछ",
-      heroSub: "कहीं भी देखें। त्वरित प्रवेश और अपनी सत्यापित प्रोफ़ाइल के लिए Google से साइन इन करें।",
-      googleBtn: "Google के साथ शुरू करें",
+      heroSub: "तत्काल 4K स्ट्रीमिंग और अपनी सत्यापित प्रोफ़ाइल अनलॉक करने के लिए अपने Synptor प्लान की उपलब्धता जांचें।",
+      synptorBtn: "Synptor के साथ लॉगिन करें",
       editLabel: "संपादित करें",
       editProfileTitle: "प्रोफ़ाइल संपादित करें",
-      editProfileSub: "Firestore और लोकल स्टोरेज में सहेजी गई अपनी सत्यापित प्रोफ़ाइल जानकारी अपडेट करें।",
+      editProfileSub: "Firestore और लोकल स्टोरेज में सहेजी गई अपनी सत्यापित Synptor प्रोफ़ाइल जानकारी अपडेट करें।",
       lblName: "नाम",
       lblHandle: "यूज़रनेम",
       lblAge: "आयु",
-      lblEmail: "Google ईमेल",
+      lblPlan: "सक्रिय Synptor प्लान",
       lblRegion: "राज्य / क्षेत्र",
       lblGenre: "पसंदीदा श्रेणी",
       saveBtn: "परिवर्तन सहेजें",
@@ -1458,14 +1673,25 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   });
 
   /* ============================================================
-     GOOGLE SIGNUP + POST-LOGIN PROFILE EDITOR
+     SYNPTOR LOGIN POPUP + LOGS + PLAN CHECK + FIRESTORE & IDB
      ============================================================ */
   var gateScreen = document.getElementById("gateScreen");
   var app = document.getElementById("app");
   var intro = document.getElementById("intro");
   var introVideo = document.getElementById("introVideo");
-  var googleStartBtn = document.getElementById("googleStartBtn");
-  var authError = document.getElementById("authError");
+  var synptorStartBtn = document.getElementById("synptorStartBtn");
+
+  var synptorOverlay = document.getElementById("synptorOverlay");
+  var synptorCloseBtn = document.getElementById("synptorCloseBtn");
+  var winRingLoader = document.getElementById("winRingLoader");
+  var winStatusTitle = document.getElementById("winStatusTitle");
+  var winStatusSub = document.getElementById("winStatusSub");
+  var synptorTerminal = document.getElementById("synptorTerminal");
+  var synptorPassForm = document.getElementById("synptorPassForm");
+  var synptorPassInput = document.getElementById("synptorPassInput");
+  var synptorVerifyBtn = document.getElementById("synptorVerifyBtn");
+  var synptorErrorMsg = document.getElementById("synptorErrorMsg");
+
   var userPill = document.getElementById("userPill");
   var userAvatarWrap = document.getElementById("userAvatarWrap");
   var userDisplayName = document.getElementById("userDisplayName");
@@ -1478,20 +1704,168 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   var saveFeedback = document.getElementById("saveFeedback");
 
   var introTimer = null;
-  var currentUser = null;
   var activeProfile = null;
-  var freshLogin = false;
+  var logTimers = [];
+
+  function clearLogTimers(){
+    while (logTimers.length){
+      clearTimeout(logTimers.pop());
+    }
+  }
+
+  function appendTerminalLog(msg, cls){
+    var row = document.createElement("div");
+    row.className = "log-line";
+    var now = new Date();
+    var ts = String(now.getHours()).padStart(2, "0") + ":" +
+             String(now.getMinutes()).padStart(2, "0") + ":" +
+             String(now.getSeconds()).padStart(2, "0");
+    var tsSpan = document.createElement("span");
+    tsSpan.className = "log-ts";
+    tsSpan.textContent = "[" + ts + "]";
+
+    var msgSpan = document.createElement("span");
+    if (cls) msgSpan.className = cls;
+    msgSpan.textContent = msg;
+
+    row.appendChild(tsSpan);
+    row.appendChild(msgSpan);
+    synptorTerminal.appendChild(row);
+    synptorTerminal.scrollTop = synptorTerminal.scrollHeight;
+  }
+
+  function openSynptorPopup(){
+    clearLogTimers();
+    synptorTerminal.innerHTML = "";
+    synptorErrorMsg.textContent = "";
+    synptorPassInput.value = "";
+    synptorPassForm.classList.remove("show");
+    winRingLoader.className = "win-ring-loader";
+    winStatusTitle.textContent = "Checking Synptor Plan...";
+    winStatusSub.textContent = "SYNPTOR_CORE // CHECKING_PREMIUM_AVAILABILITY";
+
+    synptorOverlay.classList.add("show");
+    synptorOverlay.setAttribute("aria-hidden", "false");
+    document.body.classList.add("locked");
+
+    var bootLogs = [
+      { delay: 120,  text: "BOOT // Initializing Synptor Auth Bridge v4.2...", cls: "" },
+      { delay: 420,  text: "EXEC >> connect('wss://plan.synptor.net/v2/availability')", cls: "log-code" },
+      { delay: 780,  text: "SYS  // Checking Synptor Plan availability & tier nodes...", cls: "" },
+      { delay: 1180, text: "CODE >> 0x00A4F: PREMIUM_SLOT_DETECTED [4K_DOLBY_NODE]", cls: "log-code" },
+      { delay: 1560, text: "AUTH // Plan lock active. Awaiting plan password...", cls: "log-warn" }
+    ];
+
+    bootLogs.forEach(function(step){
+      var id = setTimeout(function(){
+        appendTerminalLog(step.text, step.cls);
+      }, step.delay);
+      logTimers.push(id);
+    });
+
+    var readyId = setTimeout(function(){
+      winStatusTitle.textContent = "Checking Synptor Plan";
+      winStatusSub.textContent = "PREMIUM AVAILABLE // PASSWORD REQUIRED";
+      synptorPassForm.classList.add("show");
+      synptorPassInput.focus();
+    }, 1720);
+    logTimers.push(readyId);
+  }
+
+  function closeSynptorPopup(){
+    clearLogTimers();
+    synptorOverlay.classList.remove("show");
+    synptorOverlay.setAttribute("aria-hidden", "true");
+    if (!app.classList.contains("active")){
+      document.body.classList.remove("locked");
+    }
+  }
+
+  synptorStartBtn.addEventListener("click", openSynptorPopup);
+  synptorCloseBtn.addEventListener("click", closeSynptorPopup);
+
+  synptorPassForm.addEventListener("submit", function(e){
+    e.preventDefault();
+    var entered = synptorPassInput.value.trim();
+    synptorErrorMsg.textContent = "";
+    synptorVerifyBtn.disabled = true;
+    winRingLoader.className = "win-ring-loader";
+    winStatusTitle.textContent = "Checking Synptor Plan...";
+    winStatusSub.textContent = "VERIFYING_PLAN_KEY // HASH_CHECK";
+
+    appendTerminalLog("AUTH >> verifyPlanKey(********)", "log-code");
+
+    setTimeout(async function(){
+      if (entered === "xiyivoz11"){
+        winRingLoader.className = "win-ring-loader done";
+        winStatusTitle.textContent = "Synptor Premium Verified";
+        winStatusSub.textContent = "ACCESS_GRANTED // SYNCING_FIRESTORE";
+        appendTerminalLog("200 OK // Plan key accepted. Premium availability confirmed.", "log-code");
+        appendTerminalLog("SYNC >> Writing session & verified blue tick to Firestore + IndexedDB...", "log-code");
+
+        var uid = "synptor_xiyivoz11";
+        try{
+          if (window.kcnxSignInAnon){
+            var cred = await window.kcnxSignInAnon();
+            if (cred && cred.user) uid = cred.user.uid;
+          }
+        }catch(err){}
+
+        var existing = await KcnxIDB.get("profile", "synptor_active");
+        if (!existing && window.kcnxLoadProfileFromFirestore){
+          try{
+            existing = await window.kcnxLoadProfileFromFirestore(uid);
+          }catch(err){}
+        }
+
+        var profileData = Object.assign({
+          id: "synptor_active",
+          uid: uid,
+          fullName: "Synptor Member",
+          username: "@synptor_vip",
+          age: "",
+          plan: "Synptor Ultra 4K Verified",
+          region: "",
+          favoriteGenre: "Action & Thriller",
+          verified: true
+        }, existing || {}, {
+          id: "synptor_active",
+          uid: uid,
+          verified: true
+        });
+
+        await KcnxIDB.put("profile", profileData);
+        try{
+          if (window.kcnxSaveProfileToFirestore){
+            await window.kcnxSaveProfileToFirestore(uid, profileData);
+          }
+        }catch(err){}
+
+        applyUserHeader(profileData);
+
+        setTimeout(function(){
+          synptorVerifyBtn.disabled = false;
+          closeSynptorPopup();
+          startIntroThenCatalog();
+        }, 900);
+      } else {
+        winRingLoader.className = "win-ring-loader err";
+        winStatusTitle.textContent = "Login Error";
+        winStatusSub.textContent = "ERR_INVALID_PLAN_PASSWORD // 0xC000006D";
+        appendTerminalLog("ERR 401 // Login Error: Invalid Synptor plan password.", "log-err");
+        synptorErrorMsg.textContent = "Login Error";
+        synptorVerifyBtn.disabled = false;
+        synptorPassInput.select();
+      }
+    }, 850);
+  });
 
   function applyUserHeader(profile){
     if (!profile) return;
     activeProfile = profile;
-    var cleanName = (profile.fullName || "Member").trim();
+    var cleanName = (profile.fullName || "Synptor Member").trim();
     userDisplayName.textContent = cleanName;
-    if (profile.photoURL){
-      userAvatarWrap.innerHTML = '<img src="' + profile.photoURL + '" alt="" referrerpolicy="no-referrer">';
-    } else {
-      userAvatarWrap.textContent = cleanName.charAt(0).toUpperCase();
-    }
+    userAvatarWrap.textContent = cleanName.charAt(0).toUpperCase();
     userPill.style.display = "inline-flex";
     signOutBtn.style.display = "inline-block";
   }
@@ -1526,80 +1900,30 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   }
   introVideo.addEventListener("error", enterCatalog);
 
-  window.kcnxCheckRedirect();
-
-  window.kcnxAuth.onAuthStateChanged(async function(user){
-    if (user){
-      currentUser = user;
-      var saved = await KcnxIDB.get("profile", user.uid);
-      if (!saved && window.kcnxLoadProfileFromFirestore){
-        try{
-          saved = await window.kcnxLoadProfileFromFirestore(user.uid);
-        }catch(e){}
-      }
-      var defaultHandle = user.email ? "@" + user.email.split("@")[0] : "@member";
-      var mergedProfile = {
-        id: user.uid,
-        uid: user.uid,
-        fullName: (saved && saved.fullName) || user.displayName || "Member",
-        username: (saved && saved.username) || defaultHandle,
-        age: (saved && saved.age) || "",
-        email: user.email || (saved && saved.email) || "",
-        photoURL: user.photoURL || (saved && saved.photoURL) || "",
-        region: (saved && saved.region) || "",
-        favoriteGenre: (saved && saved.favoriteGenre) || "Action & Thriller",
-        verified: true
-      };
-
-      await KcnxIDB.put("profile", mergedProfile);
-      try{
-        await window.kcnxSaveProfileToFirestore(user.uid, mergedProfile);
-      }catch(e){}
-
-      applyUserHeader(mergedProfile);
-      if (freshLogin){
-        freshLogin = false;
-        startIntroThenCatalog();
-      } else if (!intro.classList.contains("show")){
-        enterCatalog();
-      }
-    } else {
-      currentUser = null;
-      activeProfile = null;
-      gateScreen.style.display = "flex";
-      app.classList.remove("active");
-      userPill.style.display = "none";
-      signOutBtn.style.display = "none";
+  /* Restore existing Synptor session from IndexedDB on reload */
+  (async function restoreSession(){
+    var saved = await KcnxIDB.get("profile", "synptor_active");
+    if (saved && saved.verified){
+      applyUserHeader(saved);
+      enterCatalog();
     }
-  });
-
-  googleStartBtn.addEventListener("click", async function(){
-    authError.textContent = "";
-    googleStartBtn.disabled = true;
-    freshLogin = true;
-    try{
-      await window.kcnxSignInWithGoogle();
-    }catch(err){
-      freshLogin = false;
-      authError.textContent = err && err.message ? err.message : "Google Sign-In could not complete.";
-    }finally{
-      googleStartBtn.disabled = false;
-    }
-  });
+  })();
 
   signOutBtn.addEventListener("click", async function(){
-    if (currentUser) await KcnxIDB.clear("profile");
-    await window.kcnxSignOut();
+    await KcnxIDB.clear("profile");
+    try{
+      if (window.kcnxSignOut) await window.kcnxSignOut();
+    }catch(e){}
     window.location.reload();
   });
 
-  /* Post-signup Edit Profile Modal */
+  /* Post-login Edit Profile Modal */
   userPill.addEventListener("click", function(){
     if (!activeProfile) return;
     document.getElementById("editName").value = activeProfile.fullName || "";
     document.getElementById("editHandle").value = activeProfile.username || "";
     document.getElementById("editAge").value = activeProfile.age || "";
-    document.getElementById("editEmail").value = activeProfile.email || "";
+    document.getElementById("editPlan").value = activeProfile.plan || "Synptor Ultra 4K Verified";
     document.getElementById("editRegion").value = activeProfile.region || "";
     document.getElementById("editGenre").value = activeProfile.favoriteGenre || "Action & Thriller";
     saveFeedback.textContent = "";
@@ -1620,15 +1944,14 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
 
   editProfileForm.addEventListener("submit", async function(e){
     e.preventDefault();
-    if (!currentUser) return;
+    if (!activeProfile) return;
     saveProfileBtn.disabled = true;
     saveFeedback.textContent = "";
 
     var updated = Object.assign({}, activeProfile, {
-      id: currentUser.uid,
-      uid: currentUser.uid,
-      fullName: document.getElementById("editName").value.trim(),
-      username: document.getElementById("editHandle").value.trim(),
+      id: "synptor_active",
+      fullName: document.getElementById("editName").value.trim() || "Synptor Member",
+      username: document.getElementById("editHandle").value.trim() || "@synptor_vip",
       age: document.getElementById("editAge").value ? Number(document.getElementById("editAge").value) : "",
       region: document.getElementById("editRegion").value.trim(),
       favoriteGenre: document.getElementById("editGenre").value,
@@ -1637,7 +1960,9 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
 
     await KcnxIDB.put("profile", updated);
     try{
-      await window.kcnxSaveProfileToFirestore(currentUser.uid, updated);
+      if (window.kcnxSaveProfileToFirestore && updated.uid){
+        await window.kcnxSaveProfileToFirestore(updated.uid, updated);
+      }
     }catch(err){}
 
     applyUserHeader(updated);
@@ -1969,6 +2294,7 @@ window.kcnxLoadProfileFromFirestore = async (uid) => {
   document.addEventListener("keydown", function(e){
     if (e.key === "Escape"){
       if (muxModal.classList.contains("show")) closeMuxPlayer();
+      else if (synptorOverlay.classList.contains("show")) closeSynptorPopup();
       else if (profileModal.classList.contains("show")) hideProfileEditor();
       else if (detailPage.classList.contains("show")) closeDetail();
     }
